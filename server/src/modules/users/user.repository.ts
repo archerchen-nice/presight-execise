@@ -17,7 +17,7 @@ export interface UserPage {
 }
 
 export interface FacetValue {
-  name: string;
+  value: string;
   count: number;
 }
 
@@ -57,6 +57,11 @@ export function findUserPage(
       )
       .get(...filter.parameters) as CountRow
   ).count;
+  const offset = (BigInt(query.page) - 1n) * BigInt(query.pageSize);
+  if (offset > BigInt(Number.MAX_SAFE_INTEGER)) {
+    return { users: [], total };
+  }
+
   const direction = query.direction === 'asc' ? 'ASC' : 'DESC';
   const users = database
     .prepare(
@@ -72,11 +77,7 @@ export function findUserPage(
        ORDER BY ${sortExpressions[query.sort]} ${direction}, u.id ${direction}
        LIMIT ? OFFSET ?`,
     )
-    .all(
-      ...filter.parameters,
-      query.pageSize,
-      (query.page - 1) * query.pageSize,
-    ) as UserRecord[];
+    .all(...filter.parameters, query.pageSize, Number(offset)) as UserRecord[];
 
   return { users, total };
 }
@@ -96,7 +97,7 @@ export function findUserFacets(
   const nationalities = database
     .prepare(
       `${filteredUsers}
-       SELECT n.name, COUNT(fu.id) AS count
+       SELECT n.name AS value, COUNT(fu.id) AS count
        FROM filtered_users fu
        JOIN users u ON u.id = fu.id
        JOIN nationalities n ON n.id = u.nationality_id
@@ -108,7 +109,7 @@ export function findUserFacets(
   const hobbies = database
     .prepare(
       `${filteredUsers}
-       SELECT h.name, COUNT(DISTINCT fu.id) AS count
+       SELECT h.name AS value, COUNT(DISTINCT fu.id) AS count
        FROM filtered_users fu
        JOIN user_hobbies uh ON uh.user_id = fu.id
        JOIN hobbies h ON h.id = uh.hobby_id

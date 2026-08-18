@@ -78,4 +78,10 @@ describe('parseUserQuery', () => {
       }
     }
   });
+
+  it('accepts every positive safe-integer page without imposing a design-level cap', () => {
+    expect(parseUserQuery({ page: String(Number.MAX_SAFE_INTEGER) }).page).toBe(
+      Number.MAX_SAFE_INTEGER,
+    );
+  });
 });

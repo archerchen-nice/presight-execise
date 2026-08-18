@@ -44,6 +44,14 @@ describe('GET /api/users', () => {
     });
     expect(response.body.data.facets.nationalities).toHaveLength(20);
     expect(response.body.data.facets.hobbies).toHaveLength(20);
+    expect(response.body.data.facets.nationalities[0]).toEqual({
+      value: expect.any(String),
+      count: expect.any(Number),
+    });
+    expect(response.body.data.facets.hobbies[0]).toEqual({
+      value: expect.any(String),
+      count: expect.any(Number),
+    });
   });
 
   it('supports combined repeated filters and returns normalized query values', async () => {

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createSeedUsers, type SeedUser } from '../../database/seed-data';
 import { migrate } from '../../database/migrate';
@@ -136,9 +136,14 @@ describe('user repository', () => {
     });
 
     it('returns an empty page when a valid page produces an offset beyond safe-number arithmetic', () => {
+      const prepare = vi.spyOn(testDatabase.database, 'prepare');
+
       expect(
         page({ page: String(Number.MAX_SAFE_INTEGER), pageSize: '100' }),
       ).toEqual({ users: [], total: 240 });
+      expect(
+        prepare.mock.calls.some(([sql]) => String(sql).includes('OFFSET')),
+      ).toBe(false);
     });
   });
 
@@ -264,7 +269,7 @@ function filterSource(
 function expectedFacet(
   users: SeedUser[],
   valuesForUser: (user: SeedUser) => string[],
-): Array<{ name: string; count: number }> {
+): Array<{ value: string; count: number }> {
   const counts = new Map<string, { name: string; users: Set<number> }>();
   for (const user of users) {
     for (const name of valuesForUser(user)) {
@@ -275,10 +280,10 @@ function expectedFacet(
     }
   }
   return [...counts.values()]
-    .map(({ name, users: ids }) => ({ name, count: ids.size }))
+    .map(({ name, users: ids }) => ({ value: name, count: ids.size }))
     .sort(
       (left, right) =>
-        right.count - left.count || nocaseCompare(left.name, right.name),
+        right.count - left.count || nocaseCompare(left.value, right.value),
     )
     .slice(0, 20);
 }

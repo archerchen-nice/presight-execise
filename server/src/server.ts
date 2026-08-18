@@ -7,7 +7,7 @@ import { openDatabase } from './database/connection';
 import { initializeDatabase } from './startup/initialize';
 
 interface ListeningApplication {
-  listen: (port: number, callback: () => void) => Server;
+  listen: (port: number) => Server;
 }
 
 export interface ServerDependencies {
@@ -24,12 +24,12 @@ const defaultDependencies: ServerDependencies = {
   createApp,
 };
 
-export function startServer(
+export async function startServer(
   dependencies: ServerDependencies = defaultDependencies,
-): {
+): Promise<{
   database: Database.Database;
   server: Server;
-} {
+}> {
   const environment = dependencies.loadEnvironment();
   const database = dependencies.openDatabase(environment.databasePath);
 
@@ -37,9 +37,9 @@ export function startServer(
     dependencies.initializeDatabase(database);
     const server = dependencies
       .createApp({ database })
-      .listen(environment.port, () => {
-        console.log(`Server listening on port ${environment.port}`);
-      });
+      .listen(environment.port);
+    await waitForListening(server);
+    console.log(`Server listening on port ${environment.port}`);
     return { database, server };
   } catch (error) {
     database.close();
@@ -47,6 +47,27 @@ export function startServer(
   }
 }
 
+function waitForListening(server: Server): Promise<void> {
+  if (server.listening) return Promise.resolve();
+
+  return new Promise((resolve, reject) => {
+    const onListening = () => {
+      server.off('error', onError);
+      resolve();
+    };
+    const onError = (error: Error) => {
+      server.off('listening', onListening);
+      reject(error);
+    };
+
+    server.once('listening', onListening);
+    server.once('error', onError);
+  });
+}
+
 if (require.main === module) {
-  startServer();
+  void startServer().catch(() => {
+    console.error('Server failed to start.');
+    process.exitCode = 1;
+  });
 }

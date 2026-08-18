@@ -118,6 +118,27 @@ describe('getUserDirectory', () => {
 
     expect(queryOnly(testDatabase.database)).toBe(1);
   });
+
+  it('keeps total and facets for a safe-integer page whose offset cannot be queried safely', () => {
+    const result = getUserDirectory(
+      testDatabase.database,
+      parseUserQuery({
+        page: String(Number.MAX_SAFE_INTEGER),
+        pageSize: '100',
+      }),
+    );
+
+    expect(result.users).toEqual([]);
+    expect(result.pagination).toEqual({
+      page: Number.MAX_SAFE_INTEGER,
+      pageSize: 100,
+      total: 240,
+      totalPages: 3,
+      hasNextPage: false,
+    });
+    expect(result.facets.nationalities).toHaveLength(20);
+    expect(result.facets.hobbies).toHaveLength(20);
+  });
 });
 
 function queryOnly(database: Database.Database): number {
