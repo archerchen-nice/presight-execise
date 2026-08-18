@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { UserDirectoryPage } from './UserDirectoryPage';
@@ -50,12 +51,14 @@ function response(users: (typeof user)[], status = 200): Response {
   );
 }
 
-function renderPage() {
+function renderPage(initialEntry = '/') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={[initialEntry]}>{children}</MemoryRouter>
+    </QueryClientProvider>
   );
   return render(<UserDirectoryPage />, { wrapper });
 }
@@ -63,6 +66,26 @@ function renderPage() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('UserDirectoryPage', () => {
+  it('renders labeled search and sort controls with the URL state', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response([user])));
+
+    renderPage('/?q=alice&sort=age&direction=desc');
+
+    expect(screen.getByRole('searchbox', { name: 'Search users' })).toHaveValue(
+      'alice',
+    );
+    expect(screen.getByRole('button', { name: 'Clear search' })).toBeEnabled();
+    expect(screen.getByRole('combobox', { name: 'Sort by' })).toHaveValue(
+      'age',
+    );
+    expect(
+      screen.getByRole('combobox', { name: 'Sort direction' }),
+    ).toHaveValue('desc');
+    expect(
+      await screen.findByRole('heading', { name: 'ALICE McDonald' }),
+    ).toBeVisible();
+  });
+
   it('shows loading feedback before rendering fetched user cards', async () => {
     let resolveRequest!: (value: Response) => void;
     const request = new Promise<Response>((resolve) => {
@@ -111,5 +134,54 @@ describe('UserDirectoryPage', () => {
       await screen.findByRole('heading', { name: 'ALICE McDonald' }),
     ).toBeVisible();
     expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('cancels and isolates an old request, requests page one and resets scroll on a condition change', async () => {
+    const requests: Array<{
+      url: string;
+      signal?: AbortSignal;
+      resolve: (response: Response) => void;
+    }> = [];
+    const fetcher = vi.fn(
+      (input: string | URL | Request, init?: RequestInit) =>
+        new Promise<Response>((resolve) => {
+          requests.push({
+            url: String(input),
+            signal: init?.signal ?? undefined,
+            resolve,
+          });
+        }),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+
+    renderPage();
+    await waitFor(() => expect(requests).toHaveLength(1));
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort by' }), {
+      target: { value: 'age' },
+    });
+
+    await waitFor(() => expect(requests).toHaveLength(2));
+    expect(requests[0]?.signal?.aborted).toBe(true);
+    expect(requests[1]?.url).toContain('sort=age');
+    expect(requests[1]?.url).toContain('page=1');
+    expect(screen.getByRole('status')).toHaveTextContent('Loading users');
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
+
+    const freshUser = { ...user, id: 4, firstName: 'Fresh' };
+    requests[1]?.resolve(response([freshUser]));
+    expect(
+      await screen.findByRole('heading', { name: 'Fresh McDonald' }),
+    ).toBeVisible();
+
+    requests[0]?.resolve(response([user]));
+    expect(
+      screen.getByRole('heading', { name: 'Fresh McDonald' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('heading', { name: 'ALICE McDonald' }),
+    ).not.toBeInTheDocument();
   });
 });

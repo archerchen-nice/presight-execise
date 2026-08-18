@@ -2,6 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../../../shared/api-error';
 import { getUsers } from './getUsers';
+import type { DirectoryQuery } from './types';
+
+const defaultQuery: DirectoryQuery = {
+  q: '',
+  nationalities: [],
+  hobbies: [],
+  sort: 'first_name',
+  direction: 'asc',
+};
 
 const validPayload = {
   data: {
@@ -46,10 +55,43 @@ describe('getUsers', () => {
       }),
     );
 
-    await expect(getUsers(fetcher)).resolves.toEqual(validPayload.data);
-    expect(fetcher).toHaveBeenCalledWith('/api/users', {
-      headers: { Accept: 'application/json' },
-    });
+    await expect(
+      getUsers(defaultQuery, undefined, undefined, fetcher),
+    ).resolves.toEqual(validPayload.data);
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/users?sort=first_name&direction=asc&page=1',
+      {
+        headers: { Accept: 'application/json' },
+        signal: undefined,
+      },
+    );
+  });
+
+  it('stably serializes complete query conditions and repeated filters', async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        new Response(JSON.stringify(validPayload), { status: 200 }),
+      );
+    const signal = new AbortController().signal;
+
+    await getUsers(
+      {
+        q: 'Anne Marie',
+        nationalities: ['Brazilian', 'Canadian'],
+        hobbies: ['Chess', 'Reading'],
+        sort: 'age',
+        direction: 'desc',
+      },
+      3,
+      signal,
+      fetcher,
+    );
+
+    expect(fetcher).toHaveBeenCalledWith(
+      '/api/users?q=Anne+Marie&nationality=Brazilian&nationality=Canadian&hobby=Chess&hobby=Reading&sort=age&direction=desc&page=3',
+      { headers: { Accept: 'application/json' }, signal },
+    );
   });
 
   it('maps an HTTP error response to the shared ApiError', async () => {
@@ -62,9 +104,9 @@ describe('getUsers', () => {
       ),
     );
 
-    await expect(getUsers(fetcher)).rejects.toEqual(
-      new ApiError('Please try again.', 500, 'INTERNAL_ERROR'),
-    );
+    await expect(
+      getUsers(defaultQuery, undefined, undefined, fetcher),
+    ).rejects.toEqual(new ApiError('Please try again.', 500, 'INTERNAL_ERROR'));
   });
 
   it('maps a network failure to a safe shared ApiError', async () => {
@@ -72,7 +114,9 @@ describe('getUsers', () => {
       .fn<typeof fetch>()
       .mockRejectedValue(new TypeError('Failed to fetch internal details'));
 
-    await expect(getUsers(fetcher)).rejects.toEqual(
+    await expect(
+      getUsers(defaultQuery, undefined, undefined, fetcher),
+    ).rejects.toEqual(
       new ApiError(
         'Unable to connect to the user directory.',
         undefined,
@@ -98,7 +142,9 @@ describe('getUsers', () => {
   ])('fails clearly for %s', async (_case, response) => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response);
 
-    await expect(getUsers(fetcher)).rejects.toMatchObject({
+    await expect(
+      getUsers(defaultQuery, undefined, undefined, fetcher),
+    ).rejects.toMatchObject({
       name: 'ApiError',
       code: 'INVALID_RESPONSE',
       message: 'The server returned an invalid response.',
@@ -128,7 +174,9 @@ describe('getUsers', () => {
         ),
       );
 
-    await expect(getUsers(fetcher)).rejects.toMatchObject({
+    await expect(
+      getUsers(defaultQuery, undefined, undefined, fetcher),
+    ).rejects.toMatchObject({
       code: 'INVALID_RESPONSE',
     });
   });

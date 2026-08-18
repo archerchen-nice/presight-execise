@@ -1,9 +1,23 @@
+import { useEffect, useRef } from 'react';
+
+import { DirectorySearch } from '../../features/directory/components/DirectorySearch';
 import { DirectoryStateView } from '../../features/directory/components/DirectoryStateView';
+import { SortControls } from '../../features/directory/components/SortControls';
 import { UserCard } from '../../features/directory/components/UserCard';
+import { useDirectoryActions } from '../../features/directory/hooks/useDirectoryActions';
 import { useDirectoryQuery } from '../../features/directory/hooks/useDirectoryQuery';
 
 export function UserDirectoryPage() {
-  const directory = useDirectoryQuery();
+  const actions = useDirectoryActions();
+  const directory = useDirectoryQuery(actions.query);
+  const queryFingerprint = JSON.stringify(actions.query);
+  const previousQuery = useRef(queryFingerprint);
+
+  useEffect(() => {
+    if (previousQuery.current === queryFingerprint) return;
+    previousQuery.current = queryFingerprint;
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [queryFingerprint]);
 
   return (
     <main className="page-shell" id="main-content">
@@ -12,6 +26,20 @@ export function UserDirectoryPage() {
         <h1>User Directory</h1>
         <p>Meet the people in our community.</p>
       </header>
+
+      <section className="directory-toolbar" aria-label="Directory controls">
+        <DirectorySearch
+          value={actions.searchDraft}
+          onChange={actions.setSearchDraft}
+          onClear={actions.clearSearch}
+        />
+        <SortControls
+          sort={actions.query.sort}
+          direction={actions.query.direction}
+          onSortChange={actions.setSort}
+          onDirectionChange={actions.setDirection}
+        />
+      </section>
 
       {directory.isPending ? (
         <DirectoryStateView state="loading" />

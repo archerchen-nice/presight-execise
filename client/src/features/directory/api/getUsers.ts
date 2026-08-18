@@ -10,14 +10,19 @@ import type {
 const INVALID_RESPONSE_MESSAGE = 'The server returned an invalid response.';
 
 export async function getUsers(
+  query: DirectoryQuery,
+  page = 1,
+  signal?: AbortSignal,
   fetcher: typeof fetch = fetch,
 ): Promise<UserDirectoryResponse> {
   let response: Response;
   try {
-    response = await fetcher('/api/users', {
+    response = await fetcher(buildUsersUrl(query, page), {
       headers: { Accept: 'application/json' },
+      signal,
     });
-  } catch {
+  } catch (error) {
+    if (signal?.aborted) throw error;
     throw new ApiError(
       'Unable to connect to the user directory.',
       undefined,
@@ -40,6 +45,19 @@ export async function getUsers(
   }
 
   return payload.data;
+}
+
+function buildUsersUrl(query: DirectoryQuery, page: number): string {
+  const params = new URLSearchParams();
+  if (query.q) params.set('q', query.q);
+  for (const nationality of query.nationalities) {
+    params.append('nationality', nationality);
+  }
+  for (const hobby of query.hobbies) params.append('hobby', hobby);
+  params.set('sort', query.sort);
+  params.set('direction', query.direction);
+  params.set('page', String(page));
+  return `/api/users?${params.toString()}`;
 }
 
 async function readJson(response: Response): Promise<unknown> {

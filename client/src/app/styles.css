@@ -80,6 +80,89 @@ a {
   text-transform: uppercase;
 }
 
+.directory-toolbar {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-bottom: 24px;
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+.directory-search {
+  flex: 1 1 440px;
+}
+
+.directory-search > label,
+.sort-controls label {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.directory-search__controls,
+.sort-controls {
+  display: flex;
+  gap: 12px;
+}
+
+.directory-search__controls {
+  margin-top: 6px;
+}
+
+.directory-search input,
+.sort-controls select {
+  min-height: 44px;
+  border: 1px solid #94a3b8;
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.directory-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 12px;
+}
+
+.sort-controls label {
+  display: grid;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.sort-controls select {
+  min-width: 136px;
+  padding: 8px 32px 8px 10px;
+}
+
+.control-button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-primary);
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1d4ed8;
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.control-button:hover:not(:disabled) {
+  background: #eff6ff;
+}
+
+.control-button:disabled {
+  border-color: var(--color-border);
+  color: #64748b;
+  cursor: not-allowed;
+}
+
 .user-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
@@ -244,6 +327,21 @@ a {
     flex-basis: 64px;
     width: 64px;
     height: 64px;
+  }
+
+  .directory-toolbar,
+  .directory-search__controls,
+  .sort-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .directory-search {
+    flex-basis: auto;
+  }
+
+  .sort-controls select {
+    width: 100%;
   }
 }
 
