@@ -59,7 +59,7 @@ describe('getUsers', () => {
       getUsers(defaultQuery, undefined, undefined, fetcher),
     ).resolves.toEqual(validPayload.data);
     expect(fetcher).toHaveBeenCalledWith(
-      '/api/users?sort=first_name&direction=asc&page=1',
+      '/api/users?sort=first_name&direction=asc&page=1&pageSize=40',
       {
         headers: { Accept: 'application/json' },
         signal: undefined,
@@ -89,7 +89,7 @@ describe('getUsers', () => {
     );
 
     expect(fetcher).toHaveBeenCalledWith(
-      '/api/users?q=Anne+Marie&nationality=Brazilian&nationality=Canadian&hobby=Chess&hobby=Reading&sort=age&direction=desc&page=3',
+      '/api/users?q=Anne+Marie&nationality=Brazilian&nationality=Canadian&hobby=Chess&hobby=Reading&sort=age&direction=desc&page=3&pageSize=40',
       { headers: { Accept: 'application/json' }, signal },
     );
   });

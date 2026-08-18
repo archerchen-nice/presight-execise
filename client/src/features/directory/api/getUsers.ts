@@ -57,6 +57,7 @@ function buildUsersUrl(query: DirectoryQuery, page: number): string {
   params.set('sort', query.sort);
   params.set('direction', query.direction);
   params.set('page', String(page));
+  params.set('pageSize', '40');
   return `/api/users?${params.toString()}`;
 }
 

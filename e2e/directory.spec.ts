@@ -9,7 +9,12 @@ interface UsersPayload {
       nationality: string;
       hobbies: string[];
     }>;
-    pagination: { total: number };
+    pagination: {
+      page: number;
+      total: number;
+      totalPages: number;
+      hasNextPage: boolean;
+    };
     facets: {
       nationalities: Array<{ value: string; count: number }>;
       hobbies: Array<{ value: string; count: number }>;
@@ -46,7 +51,157 @@ test('minimum directory slice', async ({ page }) => {
   await expect(page.getByTestId('user-card-3')).toContainText('ALICE McDonald');
   await expect(
     page.getByTestId('user-directory').locator('article'),
-  ).toHaveCount(40);
+  ).not.toHaveCount(40);
+  expect(
+    await page.getByTestId('user-directory').locator('article').count(),
+  ).toBeLessThan(24);
+});
+
+test('virtualized infinite scrolling preserves API order, resets conditions, and stops at the end', async ({
+  page,
+  request,
+}) => {
+  let usersRequestCount = 0;
+  page.on('request', (outgoing) => {
+    if (new URL(outgoing.url()).pathname === '/api/users') {
+      usersRequestCount += 1;
+    }
+  });
+
+  const firstResponse = waitForUsers(
+    page,
+    (url) => url.searchParams.get('page') === '1',
+  );
+  await page.goto('/');
+  const loadedPayloads: UsersPayload[] = [
+    (await (await firstResponse).json()) as UsersPayload,
+  ];
+  await expect
+    .poll(() =>
+      page.getByTestId('user-directory').evaluate((list) => {
+        const firstRow = list.querySelector('[role="listitem"]');
+        if (!firstRow) return Number.POSITIVE_INFINITY;
+        return Math.abs(
+          firstRow.getBoundingClientRect().top -
+            list.getBoundingClientRect().top,
+        );
+      }),
+    )
+    .toBeLessThan(2);
+
+  for (let requestedPage = 2; requestedPage <= 3; requestedPage += 1) {
+    const nextResponse = waitForUsers(
+      page,
+      (url) => url.searchParams.get('page') === String(requestedPage),
+    );
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    loadedPayloads.push((await (await nextResponse).json()) as UsersPayload);
+    await expect(page.getByTestId('user-directory')).toHaveAttribute(
+      'data-loaded-count',
+      String(loadedPayloads.flatMap(({ data }) => data.users).length),
+    );
+  }
+
+  const loadedIds = loadedPayloads.flatMap(({ data }) =>
+    data.users.map(({ id }) => id),
+  );
+  expect(new Set(loadedIds).size).toBe(loadedIds.length);
+
+  const expectedIds: number[] = [];
+  for (let apiPage = 1; apiPage <= 3; apiPage += 1) {
+    const apiResponse = await request.get(
+      `/api/users?sort=first_name&direction=asc&page=${apiPage}&pageSize=40`,
+    );
+    expect(apiResponse.status()).toBe(200);
+    const payload = (await apiResponse.json()) as UsersPayload;
+    expectedIds.push(...payload.data.users.map(({ id }) => id));
+  }
+  expect(loadedIds).toEqual(expectedIds);
+
+  const totalPages = loadedPayloads.at(-1)!.data.pagination.totalPages;
+  for (let requestedPage = 4; requestedPage <= totalPages; requestedPage += 1) {
+    const nextResponse = waitForUsers(
+      page,
+      (url) => url.searchParams.get('page') === String(requestedPage),
+    );
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    loadedPayloads.push((await (await nextResponse).json()) as UsersPayload);
+  }
+
+  await expect(page.getByText('You’ve reached the end.')).toBeVisible();
+  const requestCountAtEnd = usersRequestCount;
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.waitForTimeout(300);
+  expect(usersRequestCount).toBe(requestCountAtEnd);
+
+  const loadedTotal = loadedPayloads.flatMap(({ data }) => data.users).length;
+  const renderedCardCount = await page
+    .getByTestId('user-directory')
+    .locator('article')
+    .count();
+  expect(loadedTotal).toBeGreaterThanOrEqual(120);
+  expect(renderedCardCount).toBeLessThan(24);
+  expect(renderedCardCount).toBeLessThan(loadedTotal);
+
+  const searchResponse = waitForUsers(
+    page,
+    (url) =>
+      url.searchParams.get('q') === 'Anne Marie' &&
+      url.searchParams.get('page') === '1',
+  );
+  await page
+    .getByRole('searchbox', { name: 'Search users' })
+    .fill('Anne Marie');
+  const searchPayload = (await (await searchResponse).json()) as UsersPayload;
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page.getByTestId('user-directory')).toHaveAttribute(
+    'data-loaded-count',
+    String(searchPayload.data.users.length),
+  );
+  await expect(
+    page.getByTestId(`user-card-${searchPayload.data.users[0]!.id}`),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByTestId('user-directory')).toHaveAttribute(
+    'data-loaded-count',
+    String(loadedTotal),
+  );
+  await page.evaluate(() => window.scrollTo(0, 4_000));
+
+  const sortResponse = waitForUsers(
+    page,
+    (url) =>
+      url.searchParams.get('sort') === 'age' &&
+      url.searchParams.get('page') === '1',
+  );
+  await page.getByRole('combobox', { name: 'Sort by' }).selectOption('age');
+  const sortPayload = (await (await sortResponse).json()) as UsersPayload;
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(
+    page.getByTestId('user-directory').locator('[role="listitem"]').first(),
+  ).toContainText(
+    `${sortPayload.data.users[0]!.firstName} ${sortPayload.data.users[0]!.lastName}`,
+  );
+
+  await page.evaluate(() => window.scrollTo(0, 4_000));
+  const filterResponse = waitForUsers(
+    page,
+    (url) =>
+      url.searchParams.get('nationality') === 'Canadian' &&
+      url.searchParams.get('page') === '1',
+  );
+  await page
+    .getByRole('checkbox', { name: /^Canadian \(/ })
+    .evaluate((checkbox: HTMLInputElement) => checkbox.click());
+  const filterPayload = (await (await filterResponse).json()) as UsersPayload;
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(
+    page.getByTestId('user-directory').locator('[role="listitem"]').first(),
+  ).toContainText(
+    `${filterPayload.data.users[0]!.firstName} ${filterPayload.data.users[0]!.lastName}`,
+  );
 });
 
 test('search keeps the complete value in the request and survives refresh and sharing', async ({

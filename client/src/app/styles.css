@@ -303,6 +303,47 @@ a {
   gap: 16px;
 }
 
+.user-virtual-list {
+  position: relative;
+  width: 100%;
+  min-height: 1px;
+  list-style: none;
+}
+
+.user-virtual-list__row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  padding-bottom: 16px;
+}
+
+.next-page-state {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 8px 0 0;
+  color: var(--color-muted);
+}
+
+.next-page-state--error {
+  color: var(--color-error);
+}
+
+.next-page-state__retry {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid var(--color-error);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-error);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .user-card {
   display: flex;
   min-width: 0;

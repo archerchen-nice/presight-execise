@@ -5,7 +5,7 @@ import { DirectoryStateView } from '../../features/directory/components/Director
 import { FilterSidebar } from '../../features/directory/components/FilterSidebar';
 import { SelectedFilters } from '../../features/directory/components/SelectedFilters';
 import { SortControls } from '../../features/directory/components/SortControls';
-import { UserCard } from '../../features/directory/components/UserCard';
+import { UserVirtualList } from '../../features/directory/components/UserVirtualList';
 import { useDirectoryActions } from '../../features/directory/hooks/useDirectoryActions';
 import { useDirectoryQuery } from '../../features/directory/hooks/useDirectoryQuery';
 
@@ -52,7 +52,7 @@ export function UserDirectoryPage() {
 
       {directory.isPending ? (
         <DirectoryStateView state="loading" />
-      ) : directory.isError ? (
+      ) : directory.isError && !directory.data ? (
         <DirectoryStateView
           state="error"
           message={
@@ -75,15 +75,21 @@ export function UserDirectoryPage() {
             {directory.data.users.length === 0 ? (
               <DirectoryStateView state="empty" />
             ) : (
-              <section
-                className="user-grid"
-                aria-label="Directory users"
-                data-testid="user-directory"
-              >
-                {directory.data.users.map((user) => (
-                  <UserCard key={user.id} user={user} />
-                ))}
-              </section>
+              <UserVirtualList
+                key={queryFingerprint}
+                users={directory.data.users}
+                hasNextPage={directory.hasNextPage}
+                isFetchingNextPage={directory.isFetchingNextPage}
+                nextPageError={
+                  directory.isFetchNextPageError
+                    ? directory.error instanceof Error
+                      ? directory.error
+                      : new Error('Unable to load more users.')
+                    : null
+                }
+                onLoadNext={() => void directory.fetchNextPage()}
+                onRetryNext={() => void directory.fetchNextPage()}
+              />
             )}
           </div>
         </div>
