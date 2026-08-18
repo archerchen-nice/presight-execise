@@ -1,5 +1,22 @@
 import { expect, test, type Page } from '@playwright/test';
 
+interface UsersPayload {
+  data: {
+    users: Array<{
+      id: number;
+      firstName: string;
+      lastName: string;
+      nationality: string;
+      hobbies: string[];
+    }>;
+    pagination: { total: number };
+    facets: {
+      nationalities: Array<{ value: string; count: number }>;
+      hobbies: Array<{ value: string; count: number }>;
+    };
+  };
+}
+
 function waitForUsers(
   page: Page,
   predicate: (url: URL) => boolean = () => true,
@@ -140,4 +157,157 @@ test('server rejects malformed query values at the HTTP boundary', async ({
   await expect(response.json()).resolves.toMatchObject({
     error: { code: 'INVALID_QUERY', fields: ['sort'] },
   });
+});
+
+test('facet controls mirror the current API response order and counts', async ({
+  page,
+}) => {
+  const usersResponse = waitForUsers(page);
+  await page.goto('/');
+  const payload = (await (await usersResponse).json()) as UsersPayload;
+
+  const nationalityGroup = page.getByRole('group', { name: 'Nationalities' });
+  const nationalityOptions = nationalityGroup.getByRole('checkbox');
+  await expect(nationalityOptions).toHaveCount(
+    Math.min(payload.data.facets.nationalities.length, 20),
+  );
+  for (const [index, facet] of payload.data.facets.nationalities.entries()) {
+    await expect(nationalityOptions.nth(index)).toHaveAccessibleName(
+      `${facet.value} (${facet.count})`,
+    );
+  }
+
+  const hobbyGroup = page.getByRole('group', { name: 'Hobbies' });
+  const hobbyOptions = hobbyGroup.getByRole('checkbox');
+  await expect(hobbyOptions).toHaveCount(
+    Math.min(payload.data.facets.hobbies.length, 20),
+  );
+  for (const [index, facet] of payload.data.facets.hobbies.entries()) {
+    await expect(hobbyOptions.nth(index)).toHaveAccessibleName(
+      `${facet.value} (${facet.count})`,
+    );
+  }
+});
+
+test('real directory filtering supports nationality OR, hobby AND, and three dimensions with AND', async ({
+  page,
+}) => {
+  let usersResponse = waitForUsers(
+    page,
+    (url) => url.searchParams.getAll('nationality').length === 2,
+  );
+  await page.goto('/?nationality=Brazilian&nationality=Canadian');
+  let payload = (await (await usersResponse).json()) as UsersPayload;
+  expect(payload.data.pagination.total).toBeGreaterThan(0);
+  expect(
+    payload.data.users.every((user) =>
+      ['Brazilian', 'Canadian'].includes(user.nationality),
+    ),
+  ).toBe(true);
+  await expect(page.getByText('Nationality: Brazilian')).toBeVisible();
+  await expect(page.getByText('Nationality: Canadian')).toBeVisible();
+
+  usersResponse = waitForUsers(
+    page,
+    (url) => url.searchParams.getAll('hobby').length === 2,
+  );
+  await page.goto('/?hobby=Chess&hobby=Reading');
+  payload = (await (await usersResponse).json()) as UsersPayload;
+  expect(payload.data.pagination.total).toBeGreaterThan(0);
+  expect(
+    payload.data.users.every(
+      (user) =>
+        user.hobbies.includes('Chess') && user.hobbies.includes('Reading'),
+    ),
+  ).toBe(true);
+
+  usersResponse = waitForUsers(
+    page,
+    (url) =>
+      url.searchParams.get('q') === 'alice' &&
+      url.searchParams.has('nationality', 'Canadian') &&
+      url.searchParams.has('hobby', 'Reading'),
+  );
+  await page.goto('/?q=alice&nationality=Canadian&hobby=Reading');
+  payload = (await (await usersResponse).json()) as UsersPayload;
+  expect(payload.data.pagination.total).toBe(2);
+  expect(
+    payload.data.users.every(
+      (user) =>
+        `${user.firstName} ${user.lastName}`.toLowerCase().includes('alice') &&
+        user.nationality === 'Canadian' &&
+        user.hobbies.includes('Reading'),
+    ),
+  ).toBe(true);
+});
+
+test('unknown and zero-result selections remain removable and clear all preserves sorting', async ({
+  page,
+}) => {
+  const emptyResponse = waitForUsers(
+    page,
+    (url) =>
+      url.searchParams.get('nationality') === 'Atlantian' &&
+      url.searchParams.get('hobby') === 'Moonwalking',
+  );
+  await page.goto(
+    '/?q=nobody&nationality=Atlantian&hobby=Moonwalking&sort=age&direction=desc',
+  );
+  const payload = (await (await emptyResponse).json()) as UsersPayload;
+  expect(payload.data.pagination.total).toBe(0);
+  expect(payload.data.facets).toEqual({ nationalities: [], hobbies: [] });
+  await expect(page.getByText('No users found')).toBeVisible();
+  await expect(page.getByText('Nationality: Atlantian')).toBeVisible();
+  await expect(page.getByText('Hobby: Moonwalking')).toBeVisible();
+
+  const removeNationalityResponse = waitForUsers(
+    page,
+    (url) =>
+      !url.searchParams.has('nationality') &&
+      url.searchParams.get('hobby') === 'Moonwalking',
+  );
+  await page
+    .getByRole('button', { name: 'Remove nationality Atlantian' })
+    .click();
+  expect((await removeNationalityResponse).status()).toBe(200);
+  await expect(page).not.toHaveURL(/nationality=/);
+  await expect(page.getByText('Hobby: Moonwalking')).toBeVisible();
+
+  const clearResponse = waitForUsers(
+    page,
+    (url) =>
+      !url.searchParams.has('q') &&
+      !url.searchParams.has('nationality') &&
+      !url.searchParams.has('hobby') &&
+      url.searchParams.get('sort') === 'age' &&
+      url.searchParams.get('direction') === 'desc',
+  );
+  await page.getByRole('button', { name: 'Clear all conditions' }).click();
+  expect((await clearResponse).status()).toBe(200);
+  await expect(page).toHaveURL(/\?sort=age&direction=desc$/);
+  await expect(
+    page.getByRole('searchbox', { name: 'Search users' }),
+  ).toHaveValue('');
+  await expect(page.getByText('Selected filters')).not.toBeVisible();
+});
+
+test('case variants in repeated filter parameters canonicalize without duplicates', async ({
+  page,
+}) => {
+  const usersResponse = waitForUsers(
+    page,
+    (url) => url.searchParams.get('nationality') === 'canadian',
+  );
+  await page.goto(
+    '/?nationality=canadian&nationality=CANADIAN&hobby=reading&hobby=READING',
+  );
+  expect((await usersResponse).status()).toBe(200);
+
+  await expect(page).toHaveURL(/\?nationality=canadian&hobby=reading$/);
+  expect(new URL(page.url()).searchParams.getAll('nationality')).toEqual([
+    'canadian',
+  ]);
+  expect(new URL(page.url()).searchParams.getAll('hobby')).toEqual(['reading']);
+  await expect(page.getByText('Nationality: canadian')).toBeVisible();
+  await expect(page.getByText('Hobby: reading')).toBeVisible();
 });

@@ -26,6 +26,27 @@ function QueryHarness() {
       <button type="button" onClick={() => directory.setDirection('desc')}>
         Descending
       </button>
+      <button
+        type="button"
+        onClick={() => directory.toggleNationality('Canadian')}
+      >
+        Toggle Canadian
+      </button>
+      <button type="button" onClick={() => directory.toggleHobby('Chess')}>
+        Toggle Chess
+      </button>
+      <button
+        type="button"
+        onClick={() => directory.removeNationality('Canadian')}
+      >
+        Remove Canadian
+      </button>
+      <button type="button" onClick={() => directory.removeHobby('Chess')}>
+        Remove Chess
+      </button>
+      <button type="button" onClick={directory.clearAllConditions}>
+        Clear all conditions
+      </button>
       <button type="button" onClick={() => navigate(-1)}>
         Back
       </button>
@@ -106,5 +127,65 @@ describe('useDirectoryActions', () => {
       '?q=alice&sort=age',
     );
     expect(await screen.findByLabelText('Search')).toHaveValue('alice');
+  });
+
+  it('pushes repeated nationality OR and hobby AND filters in canonical URL order', () => {
+    renderHarness(['/?nationality=Brazilian&hobby=Reading']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle Canadian' }));
+    expect(screen.getByLabelText('location')).toHaveTextContent(
+      '?nationality=Brazilian&nationality=Canadian&hobby=Reading',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle Chess' }));
+    expect(screen.getByLabelText('location')).toHaveTextContent(
+      '?nationality=Brazilian&nationality=Canadian&hobby=Chess&hobby=Reading',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByLabelText('location')).toHaveTextContent(
+      '?nationality=Brazilian&nationality=Canadian&hobby=Reading',
+    );
+  });
+
+  it('case-insensitively toggles and removes canonical values without duplicates', () => {
+    renderHarness(['/?nationality=canadian&hobby=CHESS']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle Canadian' }));
+    expect(screen.getByLabelText('location')).toHaveTextContent('?hobby=CHESS');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle Canadian' }));
+    expect(screen.getByLabelText('location')).toHaveTextContent(
+      '?nationality=Canadian&hobby=CHESS',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Chess' }));
+    expect(screen.getByLabelText('location')).toHaveTextContent(
+      '?nationality=Canadian',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Canadian' }));
+    expect(screen.getByLabelText('location')).toHaveTextContent('(empty)');
+  });
+
+  it('pushes clear all conditions while preserving sort and direction', () => {
+    renderHarness([
+      '/previous',
+      '/?q=alice&nationality=Canadian&hobby=Chess&sort=age&direction=desc',
+    ]);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Clear all conditions' }),
+    );
+
+    expect(screen.getByLabelText('Search')).toHaveValue('');
+    expect(screen.getByLabelText('location')).toHaveTextContent(
+      '?sort=age&direction=desc',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByLabelText('location')).toHaveTextContent(
+      '?q=alice&nationality=Canadian&hobby=Chess&sort=age&direction=desc',
+    );
   });
 });

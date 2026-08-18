@@ -77,6 +77,56 @@ export function useDirectoryActions() {
     [navigateWithQuery, query],
   );
 
+  const toggleNationality = useCallback(
+    (value: string) =>
+      navigateWithQuery(
+        {
+          ...query,
+          nationalities: toggleCaseInsensitive(query.nationalities, value),
+        },
+        false,
+      ),
+    [navigateWithQuery, query],
+  );
+
+  const toggleHobby = useCallback(
+    (value: string) =>
+      navigateWithQuery(
+        { ...query, hobbies: toggleCaseInsensitive(query.hobbies, value) },
+        false,
+      ),
+    [navigateWithQuery, query],
+  );
+
+  const removeNationality = useCallback(
+    (value: string) =>
+      navigateWithQuery(
+        {
+          ...query,
+          nationalities: removeCaseInsensitive(query.nationalities, value),
+        },
+        false,
+      ),
+    [navigateWithQuery, query],
+  );
+
+  const removeHobby = useCallback(
+    (value: string) =>
+      navigateWithQuery(
+        { ...query, hobbies: removeCaseInsensitive(query.hobbies, value) },
+        false,
+      ),
+    [navigateWithQuery, query],
+  );
+
+  const clearAllConditions = useCallback(() => {
+    setSearchDraft('');
+    navigateWithQuery(
+      { ...query, q: '', nationalities: [], hobbies: [] },
+      false,
+    );
+  }, [navigateWithQuery, query]);
+
   return {
     query,
     searchDraft,
@@ -84,9 +134,29 @@ export function useDirectoryActions() {
     clearSearch,
     setSort,
     setDirection,
+    toggleNationality,
+    toggleHobby,
+    removeNationality,
+    removeHobby,
+    clearAllConditions,
   };
 }
 
 function toLocationSearch(search: string) {
   return search ? `?${search}` : '';
+}
+
+function toggleCaseInsensitive(values: readonly string[], value: string) {
+  const key = canonicalKey(value);
+  const hasValue = values.some((candidate) => canonicalKey(candidate) === key);
+  return hasValue ? removeCaseInsensitive(values, value) : [...values, value];
+}
+
+function removeCaseInsensitive(values: readonly string[], value: string) {
+  const key = canonicalKey(value);
+  return values.filter((candidate) => canonicalKey(candidate) !== key);
+}
+
+function canonicalKey(value: string) {
+  return value.toLocaleLowerCase('en-US');
 }

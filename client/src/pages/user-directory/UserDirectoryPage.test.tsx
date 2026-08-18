@@ -17,7 +17,22 @@ const user = {
   hobbies: ['Chess', 'Reading'],
 };
 
-function payload(users: (typeof user)[]) {
+function payload(
+  users: (typeof user)[],
+  options: {
+    facets?: {
+      nationalities: { value: string; count: number }[];
+      hobbies: { value: string; count: number }[];
+    };
+    query?: Partial<{
+      q: string;
+      nationalities: string[];
+      hobbies: string[];
+      sort: 'first_name' | 'last_name' | 'age' | 'nationality';
+      direction: 'asc' | 'desc';
+    }>;
+  } = {},
+) {
   return {
     data: {
       users,
@@ -34,17 +49,22 @@ function payload(users: (typeof user)[]) {
         hobbies: [],
         sort: 'first_name',
         direction: 'asc',
+        ...options.query,
       },
-      facets: { nationalities: [], hobbies: [] },
+      facets: options.facets ?? { nationalities: [], hobbies: [] },
     },
   };
 }
 
-function response(users: (typeof user)[], status = 200): Response {
+function response(
+  users: (typeof user)[],
+  status = 200,
+  options?: Parameters<typeof payload>[1],
+): Response {
   return new Response(
     JSON.stringify(
       status === 200
-        ? payload(users)
+        ? payload(users, options)
         : { error: { code: 'INTERNAL_ERROR', message: 'Please try again.' } },
     ),
     { status, headers: { 'Content-Type': 'application/json' } },
@@ -111,6 +131,88 @@ describe('UserDirectoryPage', () => {
 
     expect(await screen.findByText('No users found')).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('renders response facets and immediately requests a toggled filter without retaining old candidates', async () => {
+    const requests: Array<{
+      url: string;
+      resolve: (response: Response) => void;
+    }> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: string | URL | Request) => {
+        return new Promise<Response>((resolve) => {
+          requests.push({ url: String(input), resolve });
+        });
+      }),
+    );
+    vi.stubGlobal('scrollTo', vi.fn());
+
+    renderPage();
+    await waitFor(() => expect(requests).toHaveLength(1));
+    requests[0]?.resolve(
+      response([user], 200, {
+        facets: {
+          nationalities: [{ value: 'Canadian', count: 7 }],
+          hobbies: [{ value: 'Chess', count: 5 }],
+        },
+      }),
+    );
+
+    const canadian = await screen.findByRole('checkbox', {
+      name: 'Canadian (7)',
+    });
+    expect(screen.getByRole('checkbox', { name: 'Chess (5)' })).toBeVisible();
+    fireEvent.click(canadian);
+
+    await waitFor(() => expect(requests).toHaveLength(2));
+    expect(requests[1]?.url).toContain('nationality=Canadian');
+    expect(screen.getByText('Nationality: Canadian')).toBeVisible();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Loading users');
+
+    requests[1]?.resolve(
+      response([], 200, {
+        query: { nationalities: ['Canadian'] },
+        facets: { nationalities: [], hobbies: [] },
+      }),
+    );
+    expect(await screen.findByText('No users found')).toBeVisible();
+    expect(screen.getByText('Nationality: Canadian')).toBeVisible();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('keeps syntactically valid unknown URL filters recoverable on initial loading and zero results', async () => {
+    let resolveRequest!: (value: Response) => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveRequest = resolve;
+          }),
+      ),
+    );
+
+    renderPage('/?nationality=Atlantian&hobby=Moonwalking');
+
+    expect(screen.getByText('Nationality: Atlantian')).toBeVisible();
+    expect(screen.getByText('Hobby: Moonwalking')).toBeVisible();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+
+    resolveRequest(
+      response([], 200, {
+        query: {
+          nationalities: ['Atlantian'],
+          hobbies: ['Moonwalking'],
+        },
+        facets: { nationalities: [], hobbies: [] },
+      }),
+    );
+
+    expect(await screen.findByText('No users found')).toBeVisible();
+    expect(screen.getByText('Nationality: Atlantian')).toBeVisible();
+    expect(screen.getByText('Hobby: Moonwalking')).toBeVisible();
   });
 
   it('keeps an initial error distinct from empty and retries on request', async () => {
