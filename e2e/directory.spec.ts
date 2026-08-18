@@ -546,12 +546,139 @@ test('responsive filters use a mobile drawer and keep desktop filters inline', a
   await page.getByRole('button', { name: 'Filters' }).click();
   const drawer = page.getByRole('dialog', { name: 'Filter users' });
   await expect(drawer).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(drawer).not.toBeVisible();
-
   await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(drawer).not.toBeVisible();
   await expect(page.getByRole('button', { name: 'Filters' })).toBeHidden();
   await expect(
     page.getByRole('complementary', { name: 'Directory filters' }),
   ).toBeVisible();
+});
+
+test('an initial server failure shows only the initial error and retries the real request', async ({
+  page,
+}) => {
+  let attempts = 0;
+  let injectFailure = true;
+  await page.route('**/api/users?**', async (route) => {
+    attempts += 1;
+    if (injectFailure) {
+      await route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: {
+            code: 'INTERNAL_ERROR',
+            message: 'An unexpected error occurred.',
+            requestId: 'e2e-initial-failure',
+          },
+        }),
+      });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.goto('/');
+  const initialError = page.getByRole('alert');
+  await expect(initialError).toContainText('An unexpected error occurred.');
+  await expect(page.getByText('No users found')).not.toBeVisible();
+  await expect(page.getByTestId('user-directory')).not.toBeVisible();
+
+  const attemptsBeforeRetry = attempts;
+  injectFailure = false;
+  const retryResponse = waitForUsers(page);
+  await initialError.getByRole('button', { name: 'Retry' }).click();
+  expect((await retryResponse).status()).toBe(200);
+  await expect(page.getByTestId('user-directory')).toBeVisible();
+  expect(attempts).toBe(attemptsBeforeRetry + 1);
+});
+
+test('a page two failure preserves cards and retries only page two', async ({
+  page,
+}) => {
+  let pageTwoAttempts = 0;
+  await page.route('**/api/users?**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('page') === '2' && ++pageTwoAttempts === 1) {
+      await route.fulfill({
+        status: 500,
+        contentType: 'text/plain',
+        body: 'upstream unavailable',
+      });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.goto('/');
+  const directory = page.getByTestId('user-directory');
+  await expect(directory).toHaveAttribute('data-loaded-count', '40');
+
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const laterError = page.getByRole('alert');
+  await expect(laterError).toContainText('Unable to load the user directory.');
+  await expect(directory).toHaveAttribute('data-loaded-count', '40');
+  await expect(directory.locator('article').first()).toBeVisible();
+
+  const retryResponse = waitForUsers(
+    page,
+    (url) => url.searchParams.get('page') === '2',
+  );
+  await laterError
+    .getByRole('button', { name: 'Retry loading more users' })
+    .click();
+  expect((await retryResponse).status()).toBe(200);
+  await expect(directory).toHaveAttribute('data-loaded-count', '80');
+  expect(pageTwoAttempts).toBe(2);
+});
+
+test('a delayed old search response cannot replace the final rapid search', async ({
+  page,
+}) => {
+  let releaseOldRequest!: () => void;
+  const oldRequestGate = new Promise<void>((resolve) => {
+    releaseOldRequest = resolve;
+  });
+  let oldRequestStarted!: () => void;
+  const oldRequestSeen = new Promise<void>((resolve) => {
+    oldRequestStarted = resolve;
+  });
+
+  await page.route('**/api/users?**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get('q') !== 'alice') {
+      await route.continue();
+      return;
+    }
+
+    const realResponse = await route.fetch();
+    oldRequestStarted();
+    await oldRequestGate;
+    await route.fulfill({ response: realResponse }).catch(() => undefined);
+  });
+
+  await page.goto('/');
+  await expect(page.getByTestId('user-directory')).toBeVisible();
+  const search = page.getByRole('searchbox', { name: 'Search users' });
+  await search.fill('alice');
+  await oldRequestSeen;
+
+  const finalResponse = waitForUsers(
+    page,
+    (url) => url.searchParams.get('q') === 'Anne Marie',
+  );
+  await search.fill('Anne Marie');
+  expect((await finalResponse).status()).toBe(200);
+  await expect(page).toHaveURL(/\?q=Anne\+Marie$/);
+  await expect(page.getByTestId('user-card-1')).toContainText(
+    "Anne Marie O'Neil",
+  );
+
+  releaseOldRequest();
+  await page.waitForTimeout(100);
+  await expect(page).toHaveURL(/\?q=Anne\+Marie$/);
+  await expect(page.getByTestId('user-card-1')).toContainText(
+    "Anne Marie O'Neil",
+  );
+  await expect(page.getByText('ALICE McDonald')).not.toBeVisible();
 });

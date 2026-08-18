@@ -98,7 +98,11 @@ describe('getUsers', () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(
         JSON.stringify({
-          error: { code: 'INTERNAL_ERROR', message: 'Please try again.' },
+          error: {
+            code: 'INTERNAL_ERROR',
+            message: 'SQLITE SELECT token from /private/app.sqlite',
+            requestId: 'safe-request_123',
+          },
         }),
         { status: 500, headers: { 'Content-Type': 'application/json' } },
       ),
@@ -106,7 +110,29 @@ describe('getUsers', () => {
 
     await expect(
       getUsers(defaultQuery, undefined, undefined, fetcher),
-    ).rejects.toEqual(new ApiError('Please try again.', 500, 'INTERNAL_ERROR'));
+    ).rejects.toEqual(
+      new ApiError(
+        'An unexpected error occurred.',
+        500,
+        'INTERNAL_ERROR',
+        'safe-request_123',
+      ),
+    );
+  });
+
+  it.each([
+    ['an empty body', ''],
+    ['a non-JSON body', '<html>upstream failed</html>'],
+  ])('classifies 5xx with %s as a safe HTTP error', async (_case, body) => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(body, { status: 503 }));
+
+    await expect(
+      getUsers(defaultQuery, undefined, undefined, fetcher),
+    ).rejects.toEqual(
+      new ApiError('Unable to load the user directory.', 503, 'HTTP_ERROR'),
+    );
   });
 
   it('maps a network failure to a safe shared ApiError', async () => {
@@ -123,6 +149,18 @@ describe('getUsers', () => {
         'NETWORK_ERROR',
       ),
     );
+  });
+
+  it('preserves AbortError so query cancellation stays isolated', async () => {
+    const abortError = new DOMException(
+      'The operation was aborted.',
+      'AbortError',
+    );
+    const fetcher = vi.fn<typeof fetch>().mockRejectedValue(abortError);
+
+    await expect(
+      getUsers(defaultQuery, undefined, undefined, fetcher),
+    ).rejects.toBe(abortError);
   });
 
   it.each([

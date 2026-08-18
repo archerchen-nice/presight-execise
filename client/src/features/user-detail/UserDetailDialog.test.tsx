@@ -63,4 +63,24 @@ describe('UserDetailDialog', () => {
     await interaction.tab({ shift: true });
     expect(close).toHaveFocus();
   });
+
+  it('renders hostile detail fields only as text nodes', () => {
+    const hostileUser: DirectoryUser = {
+      ...user,
+      firstName: '<script>alert(1)</script>',
+      lastName: '<img src=x onerror=alert(2)>',
+      nationality: '<svg onload=alert(3)>',
+      hobbies: ['<img src=x onerror=alert(4)>'],
+    };
+
+    const { container } = render(
+      <UserDetailDialog user={hostileUser} open onClose={vi.fn()} />,
+    );
+
+    expect(screen.getByText('<svg onload=alert(3)>')).toBeVisible();
+    expect(screen.getByText('<img src=x onerror=alert(4)>')).toBeVisible();
+    expect(container.querySelector('script')).toBeNull();
+    expect(container.querySelector('svg')).toBeNull();
+    expect(container.querySelector('img[src="x"]')).toBeNull();
+  });
 });

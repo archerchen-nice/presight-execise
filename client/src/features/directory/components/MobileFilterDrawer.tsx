@@ -27,6 +27,19 @@ export function MobileFilterDrawer(props: MobileFilterDrawerProps) {
     closeRef.current?.focus();
   }, [open]);
 
+  useEffect(() => {
+    if (!open) return;
+
+    const closeAtDesktopBreakpoint = () => {
+      if (window.innerWidth < 768) return;
+      setOpen(false);
+      queueMicrotask(() => triggerRef.current?.focus());
+    };
+
+    window.addEventListener('resize', closeAtDesktopBreakpoint);
+    return () => window.removeEventListener('resize', closeAtDesktopBreakpoint);
+  }, [open]);
+
   const close = () => {
     setOpen(false);
     queueMicrotask(() => triggerRef.current?.focus());

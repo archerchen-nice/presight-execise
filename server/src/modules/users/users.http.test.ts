@@ -24,6 +24,9 @@ describe('GET /api/users', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers['x-powered-by']).toBeUndefined();
+    expect(response.headers['x-request-id']).toMatch(
+      /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/,
+    );
     expect(response.body.data.users).toHaveLength(40);
     expect(
       response.body.data.users.slice(0, 3).map(({ id }: { id: number }) => id),
@@ -90,6 +93,76 @@ describe('GET /api/users', () => {
         code: 'INVALID_QUERY',
         message: 'The query parameters are invalid.',
         fields,
+        requestId: response.headers['x-request-id'],
+      },
+    });
+  });
+
+  it.each([
+    ['q', "' OR 1=1; DROP TABLE users; --"],
+    ['nationality', "Canadian') OR 1=1 --"],
+    ['hobby', "Chess') OR 1=1 --"],
+  ])(
+    'treats SQL injection text in %s only as a bound value',
+    async (field, value) => {
+      const injected = await request(
+        createApp({ database: testDatabase.database }),
+      )
+        .get('/api/users')
+        .query({ [field]: value });
+
+      expect(injected.status).toBe(200);
+      expect(injected.body.data.users).toEqual([]);
+
+      const intact = await request(
+        createApp({ database: testDatabase.database }),
+      ).get('/api/users?pageSize=1');
+      expect(intact.status).toBe(200);
+      expect(intact.body.data.pagination.total).toBe(240);
+    },
+  );
+
+  it.each(['%', '_'])(
+    'treats LIKE wildcard %j as literal search text',
+    async (q) => {
+      const response = await request(
+        createApp({ database: testDatabase.database }),
+      )
+        .get('/api/users')
+        .query({ q });
+
+      expect(response.status).toBe(200);
+      expect(
+        response.body.data.users.map(({ id }: { id: number }) => id),
+      ).toEqual([4]);
+    },
+  );
+
+  it.each([
+    ['q', 'x'.repeat(101)],
+    ['nationality', 'x'.repeat(81)],
+    ['hobby', 'x'.repeat(81)],
+    ['nationality', Array.from({ length: 51 }, (_, index) => `n-${index}`)],
+    ['hobby', Array.from({ length: 51 }, (_, index) => `h-${index}`)],
+    ['sort', 'id'],
+    ['direction', 'sideways'],
+    ['page', '0'],
+    ['page', '-1'],
+    ['page', '1.5'],
+  ])('returns 400 for hostile or invalid %s input', async (field, value) => {
+    const response = await request(
+      createApp({ database: testDatabase.database }),
+    )
+      .get('/api/users')
+      .query({ [field]: value });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({
+      error: {
+        code: 'INVALID_QUERY',
+        message: 'The query parameters are invalid.',
+        fields: [field],
+        requestId: response.headers['x-request-id'],
       },
     });
   });
@@ -101,7 +174,11 @@ describe('GET /api/users', () => {
 
     expect(response.status).toBe(404);
     expect(response.body).toEqual({
-      error: { code: 'NOT_FOUND', message: 'API route not found.' },
+      error: {
+        code: 'NOT_FOUND',
+        message: 'API route not found.',
+        requestId: response.headers['x-request-id'],
+      },
     });
   });
 
@@ -122,6 +199,7 @@ describe('GET /api/users', () => {
       error: {
         code: 'INTERNAL_ERROR',
         message: 'An unexpected error occurred.',
+        requestId: response.headers['x-request-id'],
       },
     });
     expect(JSON.stringify(response.body)).not.toMatch(

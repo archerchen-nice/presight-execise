@@ -1,4 +1,5 @@
-import { ApiError } from '../../errors/api-error';
+import { AppError } from '../../errors/app-error';
+import { ERROR_CODES } from '../../errors/error-codes';
 
 export const USER_SORT_FIELDS = [
   'first_name',
@@ -20,9 +21,14 @@ export interface NormalizedUserQuery {
   pageSize: number;
 }
 
-export class InvalidUserQueryError extends ApiError {
+export class InvalidUserQueryError extends AppError {
   constructor(readonly fields: string[]) {
-    super(400, 'INVALID_QUERY', 'The query parameters are invalid.', fields);
+    super(
+      400,
+      ERROR_CODES.invalidQuery,
+      'The query parameters are invalid.',
+      fields,
+    );
     this.name = 'InvalidUserQueryError';
   }
 }

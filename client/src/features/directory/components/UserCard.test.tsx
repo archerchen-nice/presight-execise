@@ -86,4 +86,25 @@ describe('UserCard', () => {
 
     expect(screen.getByRole('button')).toBeEmptyDOMElement();
   });
+
+  it('renders hostile profile strings only as inert text', () => {
+    const hostileUser: DirectoryUser = {
+      ...user,
+      firstName: '<script>alert(1)</script>',
+      lastName: '<img src=x onerror=alert(2)>',
+      nationality: '<svg onload=alert(3)>',
+      hobbies: ['<img src=x onerror=alert(4)>'],
+    };
+
+    const { container } = render(
+      <UserCard user={hostileUser} onOpen={vi.fn()} />,
+    );
+
+    expect(screen.getByText('<svg onload=alert(3)>')).toBeVisible();
+    expect(screen.getByText('<img src=x onerror=alert(4)>')).toBeVisible();
+    expect(container.querySelector('script')).toBeNull();
+    expect(container.querySelector('svg')).toBeNull();
+    expect(container.querySelector('img[src="x"]')).toBeNull();
+    expect(container.innerHTML).not.toContain('dangerouslySetInnerHTML');
+  });
 });

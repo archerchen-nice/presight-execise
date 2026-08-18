@@ -170,6 +170,65 @@ describe('useDirectoryQuery', () => {
     expect(requests[1]!.url).toContain('page=1');
   });
 
+  it('keeps loaded pages after a later-page failure and retries only that page', async () => {
+    let pageTwoAttempts = 0;
+    const fetcher = vi.fn<typeof fetch>((input) => {
+      const requestedPage = Number(
+        new URL(String(input), 'http://test').searchParams.get('page'),
+      );
+      if (requestedPage === 2 && ++pageTwoAttempts === 1) {
+        return Promise.resolve(new Response('', { status: 500 }));
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({ data: page(requestedPage, requestedPage === 1) }),
+          { status: 200 },
+        ),
+      );
+    });
+    vi.stubGlobal('fetch', fetcher);
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const { result } = renderHook(
+      () => {
+        const directory = useDirectoryQuery(baseQuery);
+        return {
+          data: directory.data,
+          error: directory.error,
+          isFetchNextPageError: directory.isFetchNextPageError,
+          fetchNextPage: directory.fetchNextPage,
+        };
+      },
+      { wrapper: wrapper(client) },
+    );
+
+    await waitFor(() => expect(result.current.data?.users).toHaveLength(1));
+    await act(async () => result.current.fetchNextPage());
+    expect(pageTwoAttempts).toBe(1);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(client.getQueryState(directoryQueryKey(baseQuery))).toMatchObject({
+      status: 'error',
+    });
+    await waitFor(() =>
+      expect(result.current.error).toMatchObject({
+        code: 'HTTP_ERROR',
+        status: 500,
+      }),
+    );
+    expect(result.current.isFetchNextPageError).toBe(true);
+    expect(result.current.data?.users.map(({ id }) => id)).toEqual([1]);
+
+    await act(async () => result.current.fetchNextPage());
+    await waitFor(() => expect(result.current.data?.users).toHaveLength(2));
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(
+      fetcher.mock.calls.map(([input]) =>
+        new URL(String(input), 'http://test').searchParams.get('page'),
+      ),
+    ).toEqual(['1', '2', '2']);
+  });
+
   it('removes a departed page stack so returning to its key requests only page 1', async () => {
     const fetcher = vi.fn<typeof fetch>((input) => {
       const url = new URL(String(input), 'http://test');

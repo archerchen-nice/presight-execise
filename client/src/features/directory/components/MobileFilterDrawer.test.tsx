@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -36,7 +36,7 @@ describe('MobileFilterDrawer', () => {
     );
     expect(onToggleNationality).toHaveBeenCalledWith('Canadian');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 
   it('closes by button, Escape, and backdrop, but not panel content', async () => {
@@ -63,5 +63,25 @@ describe('MobileFilterDrawer', () => {
     expect(screen.getByRole('dialog')).toBeVisible();
     fireEvent.click(screen.getByRole('dialog'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('closes at the desktop breakpoint and restores trigger focus', async () => {
+    const interaction = userEvent.setup();
+    render(<MobileFilterDrawer {...props} />);
+    const trigger = screen.getByRole('button', { name: 'Filters' });
+
+    await interaction.click(trigger);
+    expect(screen.getByRole('dialog', { name: 'Filter users' })).toBeVisible();
+
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      value: 768,
+    });
+    fireEvent(window, new Event('resize'));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(props.onToggleNationality).not.toHaveBeenCalled();
+    expect(props.onToggleHobby).not.toHaveBeenCalled();
   });
 });

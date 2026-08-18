@@ -8,6 +8,12 @@ import type {
 } from './types';
 
 const INVALID_RESPONSE_MESSAGE = 'The server returned an invalid response.';
+const SAFE_REQUEST_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
+const SAFE_SERVER_MESSAGES = {
+  INVALID_QUERY: 'The query parameters are invalid.',
+  NOT_FOUND: 'API route not found.',
+  INTERNAL_ERROR: 'An unexpected error occurred.',
+} as const;
 
 export async function getUsers(
   query: DirectoryQuery,
@@ -22,14 +28,17 @@ export async function getUsers(
       signal,
     });
   } catch (error) {
-    if (signal?.aborted) throw error;
+    if (isAbortError(error)) throw error;
+    if (signal?.aborted) {
+      throw new DOMException('The operation was aborted.', 'AbortError');
+    }
     throw new ApiError(
       'Unable to connect to the user directory.',
       undefined,
       'NETWORK_ERROR',
     );
   }
-  const payload = await readJson(response);
+  const payload = await readJson(response, response.ok);
 
   if (!response.ok) {
     const serverError = parseServerError(payload);
@@ -37,6 +46,7 @@ export async function getUsers(
       serverError?.message ?? 'Unable to load the user directory.',
       response.status,
       serverError?.code ?? 'HTTP_ERROR',
+      serverError?.requestId,
     );
   }
 
@@ -61,12 +71,23 @@ function buildUsersUrl(query: DirectoryQuery, page: number): string {
   return `/api/users?${params.toString()}`;
 }
 
-async function readJson(response: Response): Promise<unknown> {
+async function readJson(
+  response: Response,
+  requireValidJson: boolean,
+): Promise<unknown> {
   try {
     return await response.json();
   } catch {
-    throw invalidResponseError(response.status);
+    if (requireValidJson) throw invalidResponseError(response.status);
+    return undefined;
   }
+}
+
+function isAbortError(error: unknown): boolean {
+  return (
+    (error instanceof DOMException && error.name === 'AbortError') ||
+    (error instanceof Error && error.name === 'AbortError')
+  );
 }
 
 function invalidResponseError(status?: number): ApiError {
@@ -75,12 +96,23 @@ function invalidResponseError(status?: number): ApiError {
 
 function parseServerError(
   payload: unknown,
-): { code: string; message: string } | undefined {
+): { code: string; message: string; requestId: string } | undefined {
   if (!isRecord(payload) || !isRecord(payload.error)) return undefined;
-  if (!isString(payload.error.code) || !isString(payload.error.message)) {
+  const { code, message, requestId } = payload.error;
+  if (
+    !isString(code) ||
+    !isString(message) ||
+    !isString(requestId) ||
+    !SAFE_REQUEST_ID.test(requestId) ||
+    !Object.hasOwn(SAFE_SERVER_MESSAGES, code)
+  ) {
     return undefined;
   }
-  return { code: payload.error.code, message: payload.error.message };
+  return {
+    code,
+    message: SAFE_SERVER_MESSAGES[code as keyof typeof SAFE_SERVER_MESSAGES],
+    requestId,
+  };
 }
 
 function isDirectoryResponse(value: unknown): value is UserDirectoryResponse {
