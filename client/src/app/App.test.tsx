@@ -10,5 +10,8 @@ describe('App', () => {
     expect(
       screen.getByRole('heading', { name: 'User Directory' }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Skip to main content' }),
+    ).toHaveAttribute('href', '#main-content');
   });
 });

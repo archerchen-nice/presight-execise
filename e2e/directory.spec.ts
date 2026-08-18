@@ -492,3 +492,66 @@ test('case variants in repeated filter parameters canonicalize without duplicate
   await expect(page.getByText('Nationality: canadian')).toBeVisible();
   await expect(page.getByText('Hobby: reading')).toBeVisible();
 });
+
+test('loaded user details are modal, URL-neutral, and restore keyboard focus', async ({
+  page,
+}) => {
+  let usersRequestCount = 0;
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/users')
+      usersRequestCount += 1;
+  });
+  await page.goto('/');
+  const card = page.getByRole('button', { name: /^View details for / }).first();
+  await expect(card).toBeVisible();
+  const urlBefore = page.url();
+  const requestsBefore = usersRequestCount;
+
+  await card.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole('heading', { level: 3, name: 'Hobbies' }),
+  ).toBeVisible();
+  expect(page.url()).toBe(urlBefore);
+  expect(usersRequestCount).toBe(requestsBefore);
+  await expect(
+    dialog.getByRole('button', { name: 'Close details' }),
+  ).toBeFocused();
+
+  await page.keyboard.press('Tab');
+  await expect(
+    dialog.getByRole('button', { name: 'Close details' }),
+  ).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await expect(card).toBeFocused();
+});
+
+test('responsive filters use a mobile drawer and keep desktop filters inline', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.getByTestId('user-directory')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Filters' })).toBeVisible();
+  await expect(
+    page.getByRole('complementary', { name: 'Directory filters' }),
+  ).toBeHidden();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+
+  await page.getByRole('button', { name: 'Filters' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Filter users' });
+  await expect(drawer).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(drawer).not.toBeVisible();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByRole('button', { name: 'Filters' })).toBeHidden();
+  await expect(
+    page.getByRole('complementary', { name: 'Directory filters' }),
+  ).toBeVisible();
+});

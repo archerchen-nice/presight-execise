@@ -3,9 +3,21 @@ import { useState } from 'react';
 interface AvatarProps {
   src: string;
   name: string;
+  identityKey: string | number;
 }
 
-export function Avatar({ src, name }: AvatarProps) {
+export function Avatar({ src, name, identityKey }: AvatarProps) {
+  return (
+    <AvatarImage
+      key={`${identityKey}\u0000${src}\u0000${name}`}
+      src={src}
+      name={name}
+      identityKey={identityKey}
+    />
+  );
+}
+
+function AvatarImage({ src, name }: AvatarProps) {
   const [failed, setFailed] = useState(false);
   const initials = name
     .split(/\s+/)

@@ -6,6 +6,7 @@ interface FilterSidebarProps {
   selectedHobbies: readonly string[];
   onToggleNationality: (value: string) => void;
   onToggleHobby: (value: string) => void;
+  showHeading?: boolean;
 }
 
 export function FilterSidebar({
@@ -14,10 +15,11 @@ export function FilterSidebar({
   selectedHobbies,
   onToggleNationality,
   onToggleHobby,
+  showHeading = true,
 }: FilterSidebarProps) {
   return (
     <aside className="filter-sidebar" aria-label="Directory filters">
-      <h2>Filter users</h2>
+      {showHeading ? <h2>Filter users</h2> : null}
       <FacetGroup
         legend="Nationalities"
         values={facets.nationalities}

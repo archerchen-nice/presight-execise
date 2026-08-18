@@ -1,19 +1,29 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { DirectorySearch } from '../../features/directory/components/DirectorySearch';
 import { DirectoryStateView } from '../../features/directory/components/DirectoryStateView';
 import { FilterSidebar } from '../../features/directory/components/FilterSidebar';
+import { MobileFilterDrawer } from '../../features/directory/components/MobileFilterDrawer';
 import { SelectedFilters } from '../../features/directory/components/SelectedFilters';
 import { SortControls } from '../../features/directory/components/SortControls';
 import { UserVirtualList } from '../../features/directory/components/UserVirtualList';
 import { useDirectoryActions } from '../../features/directory/hooks/useDirectoryActions';
 import { useDirectoryQuery } from '../../features/directory/hooks/useDirectoryQuery';
+import type { DirectoryUser } from '../../features/directory/api/types';
+import { UserDetailDialog } from '../../features/user-detail/UserDetailDialog';
 
 export function UserDirectoryPage() {
   const actions = useDirectoryActions();
   const directory = useDirectoryQuery(actions.query);
   const queryFingerprint = JSON.stringify(actions.query);
   const previousQuery = useRef(queryFingerprint);
+  const [selectedUser, setSelectedUser] = useState<DirectoryUser | null>(null);
+  const detailTrigger = useRef<HTMLButtonElement | null>(null);
+
+  const closeDetails = () => {
+    setSelectedUser(null);
+    queueMicrotask(() => detailTrigger.current?.focus());
+  };
 
   useEffect(() => {
     if (previousQuery.current === queryFingerprint) return;
@@ -48,6 +58,14 @@ export function UserDirectoryPage() {
         onRemoveNationality={actions.removeNationality}
         onRemoveHobby={actions.removeHobby}
         onClearAll={actions.clearAllConditions}
+      />
+
+      <MobileFilterDrawer
+        facets={directory.data?.facets ?? { nationalities: [], hobbies: [] }}
+        selectedNationalities={actions.query.nationalities}
+        selectedHobbies={actions.query.hobbies}
+        onToggleNationality={actions.toggleNationality}
+        onToggleHobby={actions.toggleHobby}
       />
 
       {directory.isPending ? (
@@ -89,11 +107,18 @@ export function UserDirectoryPage() {
                 }
                 onLoadNext={() => void directory.fetchNextPage()}
                 onRetryNext={() => void directory.fetchNextPage()}
+                onOpenUser={(user, trigger) => {
+                  detailTrigger.current = trigger;
+                  setSelectedUser(user);
+                }}
               />
             )}
           </div>
         </div>
       )}
+      {selectedUser ? (
+        <UserDetailDialog user={selectedUser} open onClose={closeDetails} />
+      ) : null}
     </main>
   );
 }

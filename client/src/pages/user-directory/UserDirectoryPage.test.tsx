@@ -124,6 +124,32 @@ describe('UserDirectoryPage', () => {
     expect(screen.getByTestId('user-card-3')).toBeVisible();
   });
 
+  it('opens loaded details without a request or URL change and restores card focus', async () => {
+    const fetcher = vi.fn().mockResolvedValue(response([user]));
+    vi.stubGlobal('fetch', fetcher);
+    const interaction = userEvent.setup();
+    window.history.replaceState(null, '', '/?q=alice');
+    renderPage('/?q=alice');
+
+    const card = await screen.findByRole('button', {
+      name: /view details for alice mcdonald/i,
+    });
+    const before = window.location.href;
+    await interaction.click(card);
+
+    expect(
+      screen.getByRole('dialog', { name: 'ALICE McDonald' }),
+    ).toBeVisible();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(window.location.href).toBe(before);
+
+    await interaction.click(
+      screen.getByRole('button', { name: 'Close details' }),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(card).toHaveFocus();
+  });
+
   it('renders an explicit empty state for a successful empty response', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response([])));
 

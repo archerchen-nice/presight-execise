@@ -15,6 +15,7 @@ interface UserVirtualListProps {
   nextPageError: Error | null;
   onLoadNext: () => void;
   onRetryNext: () => void;
+  onOpenUser?: (user: DirectoryUser, trigger: HTMLButtonElement) => void;
 }
 
 export function UserVirtualList({
@@ -24,6 +25,7 @@ export function UserVirtualList({
   nextPageError,
   onLoadNext,
   onRetryNext,
+  onOpenUser = () => undefined,
 }: UserVirtualListProps) {
   const [listElement, setListElement] = useState<HTMLElement | null>(null);
   const [scrollMargin, setScrollMargin] = useState(0);
@@ -113,7 +115,7 @@ export function UserVirtualList({
                 transform: `translateY(${virtualItem.start - virtualizer.options.scrollMargin}px)`,
               }}
             >
-              <UserCard user={user} />
+              <UserCard user={user} onOpen={onOpenUser} />
             </div>
           );
         })}
