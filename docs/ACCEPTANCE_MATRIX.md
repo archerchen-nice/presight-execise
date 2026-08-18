@@ -51,7 +51,7 @@ Docker 镜像不在阶段 10 重复构建：按任务约束复用阶段 9 当轮
 | B20 | 当前条件 Top 20 国籍值/数量（128） | 同 B19 | PASS |
 | B21 | facet 使用完整当前条件而非全局（129） | `user.repository.test.ts:151`；`user.service.test.ts:83` | PASS |
 | B22 | facet count 降序/name 升序（130） | `user.repository.test.ts:164`；`FilterSidebar.test.tsx:7` | PASS |
-| B23 | 无登录公开只读目录（134） | API 仅 `GET /api/users`：`server/src/modules/users/user.routes.ts`；AB；SEC | PASS，边界确认 |
+| B23 | 无登录公开只读目录（134） | 唯一业务 API 为 `GET /api/users`：`server/src/modules/users/user.routes.ts`；非业务 readiness 为 `GET /api/health`；AB；SEC | PASS，边界确认 |
 | B24 | 同时面向 first/last name 的文本输入（135） | `DirectorySearch.tsx:14-22`；B07/B08 | PASS |
 | B25 | 卡片列表虚拟滚动（136） | `UserVirtualList.test.tsx:66`；AB（80 loaded/18 DOM） | PASS |
 | B26 | 无限滚动按需加载（137） | `UserVirtualList.test.tsx:138,185`；`e2e/directory.spec.ts:60` | PASS |

@@ -6,6 +6,7 @@ import type { Logger } from './logging/logger';
 import { createErrorHandler } from './middleware/error-handler';
 import { apiNotFound } from './middleware/not-found';
 import { requestId } from './middleware/request-id';
+import { createHealthRouter } from './modules/health/health.routes';
 import type { GetUserDirectory } from './modules/users/user.controller';
 import { createUserRouter } from './modules/users/user.routes';
 
@@ -22,10 +23,14 @@ export function createApp(options: AppOptions = {}): Express {
   app.use('/api', requestId);
 
   if (options.database === undefined) {
+    app.get('/api/health', (_request, _response, next) => {
+      next(new Error('Database dependency is not configured.'));
+    });
     app.get('/api/users', (_request, _response, next) => {
       next(new Error('Database dependency is not configured.'));
     });
   } else {
+    app.use('/api/health', createHealthRouter(options.database));
     app.use(
       '/api/users',
       createUserRouter(options.database, options.getDirectory),

@@ -8,6 +8,7 @@ import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createApp } from './app';
+import { openDatabase } from './database/connection';
 import { normalizeRequestId } from './middleware/request-id';
 
 describe('createApp', () => {
@@ -36,6 +37,51 @@ describe('createApp', () => {
     const response = await request(app).get('/');
 
     expect(response.status).toBe(404);
+  });
+
+  it('reports process and database readiness without exposing internals', async () => {
+    const database = openDatabase(':memory:');
+
+    try {
+      const response = await request(createApp({ database })).get(
+        '/api/health',
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.headers['x-request-id']).toMatch(
+        /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/,
+      );
+      expect(response.body).toEqual({
+        data: {
+          status: 'ok',
+          database: 'reachable',
+        },
+      });
+      expect(JSON.stringify(response.body)).not.toMatch(
+        /sqlite|version|path|config|memory/i,
+      );
+    } finally {
+      database.close();
+    }
+  });
+
+  it('returns a safe failure when the health database check fails', async () => {
+    const database = openDatabase(':memory:');
+    database.close();
+
+    const response = await request(
+      createApp({ database, logger: { error: () => undefined } }),
+    ).get('/api/health');
+
+    expect(response.status).toBe(500);
+    expect(response.body.error).toEqual({
+      code: 'INTERNAL_ERROR',
+      message: 'An unexpected error occurred.',
+      requestId: response.headers['x-request-id'],
+    });
+    expect(JSON.stringify(response.body)).not.toMatch(
+      /sqlite|closed|database connection|stack|path/i,
+    );
   });
 
   it('uses a safe inbound request ID on every API response and error body', async () => {

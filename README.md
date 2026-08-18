@@ -143,6 +143,8 @@ corepack yarn dev
 
 The server migrates its SQLite database and seeds it only when the `users` table is empty before it listens. By default the database is `server/data/presight.sqlite`.
 
+Readiness is available at `GET http://localhost:3000/api/health`. A healthy response confirms that the process is running and SQLite is reachable without exposing database paths, versions, or configuration.
+
 Database commands can also be run explicitly:
 
 ```bash
@@ -191,7 +193,7 @@ docker compose up --build -d
 docker compose logs -f app
 ```
 
-Open `http://localhost:3000`; the API is under `http://localhost:3000/api/users`. The container runs as the unprivileged `node` user. SQLite is stored at `/data/presight.sqlite` in the named `presight-data` volume, so ordinary stops and restarts preserve the same records:
+Open `http://localhost:3000`; the directory API is under `http://localhost:3000/api/users`, and readiness is under `http://localhost:3000/api/health`. The container runs as the unprivileged `node` user. SQLite is stored at `/data/presight.sqlite` in the named `presight-data` volume, so ordinary stops and restarts preserve the same records:
 
 ```bash
 docker compose restart app
