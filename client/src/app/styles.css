@@ -1,1 +1,259 @@
 @import 'tailwindcss';
+
+:root {
+  color: #1e293b;
+  background: #f8fafc;
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  font-synthesis: none;
+  --color-primary: #2563eb;
+  --color-background: #f8fafc;
+  --color-surface: #ffffff;
+  --color-text: #1e293b;
+  --color-muted: #475569;
+  --color-border: #cbd5e1;
+  --color-error: #b91c1c;
+  --focus-ring: #2563eb;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  background: var(--color-background);
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.page-shell {
+  width: min(100% - 32px, 1184px);
+  margin: 0 auto;
+  padding: 48px 0 64px;
+}
+
+.page-header {
+  max-width: 640px;
+  margin-bottom: 32px;
+}
+
+.page-header h1 {
+  margin: 4px 0 8px;
+  font-size: clamp(2rem, 6vw, 3rem);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.page-header p {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.page-header .eyebrow {
+  color: var(--color-primary);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.user-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+
+.user-card {
+  display: flex;
+  min-width: 0;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 8%);
+}
+
+.avatar {
+  display: block;
+  flex: 0 0 80px;
+  width: 80px;
+  height: 80px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #dbeafe;
+  object-fit: cover;
+}
+
+.avatar--fallback {
+  display: grid;
+  place-items: center;
+  color: #1e40af;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.user-card__content {
+  min-width: 0;
+}
+
+.user-card h2 {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+
+.user-card__facts {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 16px;
+}
+
+.user-card__facts div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.user-card__facts dt {
+  color: var(--color-muted);
+}
+
+.user-card__facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.hobby-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hobby-tag {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1e40af;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.hobby-tag--remaining {
+  background: #e2e8f0;
+  color: var(--color-text);
+}
+
+.async-status {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  min-height: 192px;
+  padding: 32px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+.async-status h2,
+.async-status p {
+  margin: 0;
+}
+
+.async-status p {
+  color: var(--color-muted);
+}
+
+.async-status--error h2 {
+  color: var(--color-error);
+}
+
+.loading-indicator {
+  width: 32px;
+  height: 32px;
+  border: 4px solid #bfdbfe;
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.button {
+  min-width: 88px;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--color-primary);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: #1d4ed8;
+}
+
+.button:active {
+  background: #1e40af;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 479px) {
+  .page-shell {
+    width: min(100% - 24px, 1184px);
+    padding-top: 32px;
+  }
+
+  .user-card {
+    align-items: flex-start;
+    padding: 16px;
+  }
+
+  .avatar {
+    flex-basis: 64px;
+    width: 64px;
+    height: 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

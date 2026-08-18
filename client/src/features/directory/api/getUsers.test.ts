@@ -1,0 +1,135 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { ApiError } from '../../../shared/api-error';
+import { getUsers } from './getUsers';
+
+const validPayload = {
+  data: {
+    users: [
+      {
+        id: 3,
+        avatar: 'https://example.com/avatars/3.png',
+        firstName: 'ALICE',
+        lastName: 'McDonald',
+        age: 35,
+        nationality: 'Canadian',
+        hobbies: ['Chess', 'Reading'],
+      },
+    ],
+    pagination: {
+      page: 1,
+      pageSize: 40,
+      total: 1,
+      totalPages: 1,
+      hasNextPage: false,
+    },
+    query: {
+      q: '',
+      nationalities: [],
+      hobbies: [],
+      sort: 'first_name',
+      direction: 'asc',
+    },
+    facets: {
+      nationalities: [{ value: 'Canadian', count: 1 }],
+      hobbies: [{ value: 'Chess', count: 1 }],
+    },
+  },
+};
+
+describe('getUsers', () => {
+  it('requests the relative users endpoint and parses a valid response', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify(validPayload), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    await expect(getUsers(fetcher)).resolves.toEqual(validPayload.data);
+    expect(fetcher).toHaveBeenCalledWith('/api/users', {
+      headers: { Accept: 'application/json' },
+    });
+  });
+
+  it('maps an HTTP error response to the shared ApiError', async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: { code: 'INTERNAL_ERROR', message: 'Please try again.' },
+        }),
+        { status: 500, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    await expect(getUsers(fetcher)).rejects.toEqual(
+      new ApiError('Please try again.', 500, 'INTERNAL_ERROR'),
+    );
+  });
+
+  it('maps a network failure to a safe shared ApiError', async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockRejectedValue(new TypeError('Failed to fetch internal details'));
+
+    await expect(getUsers(fetcher)).rejects.toEqual(
+      new ApiError(
+        'Unable to connect to the user directory.',
+        undefined,
+        'NETWORK_ERROR',
+      ),
+    );
+  });
+
+  it.each([
+    ['invalid JSON', new Response('{', { status: 200 })],
+    [
+      'invalid DTO',
+      new Response(
+        JSON.stringify({
+          data: {
+            ...validPayload.data,
+            users: [{ ...validPayload.data.users[0], age: '35' }],
+          },
+        }),
+        { status: 200 },
+      ),
+    ],
+  ])('fails clearly for %s', async (_case, response) => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response);
+
+    await expect(getUsers(fetcher)).rejects.toMatchObject({
+      name: 'ApiError',
+      code: 'INVALID_RESPONSE',
+      message: 'The server returned an invalid response.',
+    });
+  });
+
+  it.each([
+    [
+      'an unsupported direction',
+      { query: { ...validPayload.data.query, direction: 'sideways' } },
+    ],
+    [
+      'a negative pagination total',
+      { pagination: { ...validPayload.data.pagination, total: -1 } },
+    ],
+    [
+      'a fractional page',
+      { pagination: { ...validPayload.data.pagination, page: 1.5 } },
+    ],
+  ])('rejects a DTO with %s', async (_case, replacement) => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({ data: { ...validPayload.data, ...replacement } }),
+          { status: 200 },
+        ),
+      );
+
+    await expect(getUsers(fetcher)).rejects.toMatchObject({
+      code: 'INVALID_RESPONSE',
+    });
+  });
+});
