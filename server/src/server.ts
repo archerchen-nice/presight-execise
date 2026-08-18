@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3';
 import type { Server } from 'node:http';
+import { resolve } from 'node:path';
 
 import { createApp } from './app';
 import { loadEnvironment, type Environment } from './config/env';
@@ -13,8 +14,13 @@ interface ListeningApplication {
 export interface ServerDependencies {
   loadEnvironment: () => Environment;
   openDatabase: (path: string) => Database.Database;
-  initializeDatabase: (database: Database.Database) => boolean;
-  createApp: (options: { database: Database.Database }) => ListeningApplication;
+  initializeDatabase: (
+    database: Database.Database,
+  ) => boolean | void | Promise<boolean | void>;
+  createApp: (options: {
+    database: Database.Database;
+    staticDir: string;
+  }) => ListeningApplication;
 }
 
 const defaultDependencies: ServerDependencies = {
@@ -23,6 +29,7 @@ const defaultDependencies: ServerDependencies = {
   initializeDatabase,
   createApp,
 };
+const clientStaticDirectory = resolve(__dirname, '../../client/dist');
 
 export async function startServer(
   dependencies: ServerDependencies = defaultDependencies,
@@ -34,9 +41,9 @@ export async function startServer(
   const database = dependencies.openDatabase(environment.databasePath);
 
   try {
-    dependencies.initializeDatabase(database);
+    await dependencies.initializeDatabase(database);
     const server = dependencies
-      .createApp({ database })
+      .createApp({ database, staticDir: clientStaticDirectory })
       .listen(environment.port);
     await waitForListening(server);
     console.log(`Server listening on port ${environment.port}`);

@@ -117,3 +117,113 @@ Please provide:
 - A `Dockerfile` and `docker-compose.yml`.
 - Instructions for setup, database seeding, and running locally.
 - Instructions for running with Docker Compose.
+
+## Prerequisites
+
+- Node.js 22 LTS. The Docker image pins Node.js 22.18.0.
+- Corepack (included with Node.js) and Yarn 1.22.22, as declared by the root `packageManager` field.
+- Docker Engine with Docker Compose v2 for the container workflow.
+
+Enable the declared Yarn version and install exactly from the lockfile:
+
+```bash
+corepack enable
+corepack yarn install --frozen-lockfile
+```
+
+Do not use npm to install this workspace. `better-sqlite3` contains a native module, so reinstall dependencies after changing Node.js versions.
+
+## Local development
+
+Start the API on `http://localhost:3000` and the Vite client on `http://localhost:5173`:
+
+```bash
+corepack yarn dev
+```
+
+The server migrates its SQLite database and seeds it only when the `users` table is empty before it listens. By default the database is `server/data/presight.sqlite`.
+
+Database commands can also be run explicitly:
+
+```bash
+corepack yarn db:migrate
+corepack yarn db:seed
+corepack yarn db:reset
+```
+
+`db:seed` is safe for a non-empty users table: it skips seeding. **Warning:** `db:reset` deletes the domain data and rebuilds it from the deterministic seed; do not run it against a database you need to preserve.
+
+## Checks and builds
+
+```bash
+corepack yarn test
+corepack yarn lint
+corepack yarn typecheck
+corepack yarn build
+corepack yarn format:check
+```
+
+The browser tests start isolated in-memory API and Vite processes. Install Chromium once, then run the functional and accessibility suites:
+
+```bash
+corepack yarn playwright install chromium
+corepack yarn test:e2e
+corepack yarn playwright test e2e/directory.a11y.spec.ts
+```
+
+## Local production mode
+
+Build both workspaces, then start the single Node.js process. It serves both `/api/*` and the built SPA from `http://localhost:3000`:
+
+```bash
+corepack yarn build
+NODE_ENV=production corepack yarn start
+```
+
+A browser refresh on an extensionless client route returns `client/dist/index.html`. Missing asset paths return 404, and unknown `/api/*` paths remain JSON 404 responses.
+
+## Docker Compose
+
+Build and start the one-service production deployment:
+
+```bash
+docker compose up --build -d
+docker compose logs -f app
+```
+
+Open `http://localhost:3000`; the API is under `http://localhost:3000/api/users`. The container runs as the unprivileged `node` user. SQLite is stored at `/data/presight.sqlite` in the named `presight-data` volume, so ordinary stops and restarts preserve the same records:
+
+```bash
+docker compose restart app
+docker compose down
+```
+
+`docker compose down` preserves the named volume. **Data deletion warning:** `docker compose down --volumes` permanently removes the Compose volume and its SQLite database; the next start creates and seeds a fresh database.
+
+## Configuration
+
+| Variable   | Default                                                                   | Purpose                                                          |
+| ---------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `PORT`     | `3000`                                                                    | Node HTTP listening port.                                        |
+| `DB_PATH`  | `server/data/presight.sqlite` locally; `/data/presight.sqlite` in Compose | SQLite file path. Use `:memory:` only for disposable runs/tests. |
+| `NODE_ENV` | unset locally; `production` in Compose                                    | Declares the production runtime environment.                     |
+
+If port 3000 is occupied locally, choose another server port, for example `PORT=3100 corepack yarn start`. When changing the Compose host port, edit only the left side of `3000:3000` unless the container `PORT` is changed too.
+
+## Local/Docker API parity
+
+With two instances running from the same deterministic seed, compare default, search, nationality-OR, hobby-AND, sorting, pagination, and zero-result queries without requiring `jq`:
+
+```bash
+corepack yarn verify:parity -- http://127.0.0.1:3100 http://127.0.0.1:3000
+```
+
+Alternatively set `PARITY_BASE_A` and `PARITY_BASE_B`. The command compares ordered user IDs, pagination, and facets, prints the failing query name and both snapshots on a mismatch, and exits non-zero.
+
+## Troubleshooting
+
+- `EADDRINUSE`: stop the process using the selected port or configure another `PORT`/Compose host port.
+- `better_sqlite3.node` or `NODE_MODULE_VERSION` errors: use Node.js 22 and rerun `corepack yarn install --frozen-lockfile` so the native dependency matches the runtime ABI.
+- SQLite `readonly`/`SQLITE_CANTOPEN`: ensure the parent directory of `DB_PATH` exists and is writable. Compose creates `/data` with ownership for the `node` user.
+- A blank or stale production UI: rerun `corepack yarn build` before `corepack yarn start`; development uses the separate Vite URL.
+- Container startup failures: inspect `docker compose ps` and `docker compose logs app`. Compose retries failed startup at most three times, rather than hiding a persistent migration or filesystem error.

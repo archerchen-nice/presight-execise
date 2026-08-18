@@ -17,12 +17,17 @@
   "scripts": {
     "dev": "lerna run dev --parallel",
     "build": "lerna run build",
+    "start": "yarn workspace presight-server start",
+    "db:migrate": "yarn workspace presight-server db:migrate",
+    "db:seed": "yarn workspace presight-server db:seed",
+    "db:reset": "yarn workspace presight-server db:reset",
     "test": "vitest run --config vitest.workspace.ts",
     "test:e2e": "playwright test e2e/directory.spec.ts",
     "lint": "eslint .",
     "typecheck": "lerna run typecheck",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "verify:parity": "node scripts/verify-api-parity.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.2",

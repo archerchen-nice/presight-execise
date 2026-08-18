@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3';
+import { extname } from 'node:path';
 import express, { type Express } from 'express';
 
 import type { Logger } from './logging/logger';
@@ -12,6 +13,7 @@ export interface AppOptions {
   database?: Database.Database;
   getDirectory?: GetUserDirectory;
   logger?: Logger;
+  staticDir?: string;
 }
 
 export function createApp(options: AppOptions = {}): Express {
@@ -31,6 +33,25 @@ export function createApp(options: AppOptions = {}): Express {
   }
 
   app.use('/api', apiNotFound);
+
+  if (options.staticDir !== undefined) {
+    app.use(express.static(options.staticDir));
+    app.use((request, response, next) => {
+      if (
+        (request.method !== 'GET' && request.method !== 'HEAD') ||
+        request.path.startsWith('/assets/') ||
+        extname(request.path) !== ''
+      ) {
+        next();
+        return;
+      }
+
+      response.sendFile('index.html', { root: options.staticDir }, (error) => {
+        if (error !== undefined) next(error);
+      });
+    });
+  }
+
   app.use(createErrorHandler(options.logger));
   return app;
 }

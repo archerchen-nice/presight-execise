@@ -1,5 +1,10 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { migrate } from '../database/migrate';
+import { seed } from '../database/seed';
 import { createTestDatabase, type TestDatabase } from '../test/database';
 import { initializeDatabase } from './initialize';
 
@@ -37,6 +42,33 @@ describe('initializeDatabase', () => {
 
     expect(initializeDatabase(testDatabase.database)).toBe(false);
     expect(userCount(testDatabase)).toBe(239);
+  });
+
+  it('applies a pending migration before skipping seed for an existing database', () => {
+    testDatabase = createTestDatabase();
+    initializeDatabase(testDatabase.database);
+    testDatabase.database.prepare('DELETE FROM users WHERE id = 1').run();
+    const migrationsDirectory = join(dirname(testDatabase.path), 'migrations');
+    mkdirSync(migrationsDirectory);
+    writeFileSync(
+      join(migrationsDirectory, '002_delivery_marker.sql'),
+      'CREATE TABLE delivery_marker (id INTEGER PRIMARY KEY);',
+    );
+
+    const seeded = initializeDatabase(testDatabase.database, {
+      migrate: (database) => migrate(database, migrationsDirectory),
+      seed,
+    });
+
+    expect(seeded).toBe(false);
+    expect(userCount(testDatabase)).toBe(239);
+    expect(
+      testDatabase.database
+        .prepare(
+          "SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name = 'delivery_marker'",
+        )
+        .get(),
+    ).toEqual({ count: 1 });
   });
 });
 

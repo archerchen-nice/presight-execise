@@ -7,6 +7,32 @@ import { describe, expect, it, vi } from 'vitest';
 import { startServer } from './server';
 
 describe('startServer', () => {
+  it('does not listen until asynchronous database initialization completes', async () => {
+    const database = { close: vi.fn() } as unknown as Database.Database;
+    const server = Object.assign(new EventEmitter(), {
+      listening: true,
+    }) as Server;
+    let completeInitialization!: () => void;
+    const initialization = new Promise<void>((resolve) => {
+      completeInitialization = resolve;
+    });
+    const listen = vi.fn(() => server);
+    const dependencies = {
+      loadEnvironment: vi.fn(() => ({ databasePath: ':memory:', port: 3000 })),
+      openDatabase: vi.fn(() => database),
+      initializeDatabase: vi.fn(() => initialization),
+      createApp: vi.fn(() => ({ listen })),
+    };
+
+    const startup = startServer(dependencies);
+    await Promise.resolve();
+    expect(listen).not.toHaveBeenCalled();
+
+    completeInitialization();
+    await expect(startup).resolves.toEqual({ database, server });
+    expect(listen).toHaveBeenCalledOnce();
+  });
+
   it('opens and initializes the real database before resolving a listening server', async () => {
     const calls: string[] = [];
     const database = { close: vi.fn() } as unknown as Database.Database;
@@ -34,9 +60,14 @@ describe('startServer', () => {
     const startup = startServer(dependencies);
 
     expect(startup).toBeInstanceOf(Promise);
-    expect(calls).toEqual(['open', 'initialize', 'listen']);
+    expect(calls).toEqual(['open', 'initialize']);
     expect(dependencies.openDatabase).toHaveBeenCalledWith('/tmp/users.sqlite');
-    expect(dependencies.createApp).toHaveBeenCalledWith({ database });
+    await Promise.resolve();
+    expect(calls).toEqual(['open', 'initialize', 'listen']);
+    expect(dependencies.createApp).toHaveBeenCalledWith({
+      database,
+      staticDir: expect.any(String),
+    });
     expect(listen).toHaveBeenCalledWith(3210);
 
     server.emit('listening');
@@ -78,6 +109,7 @@ describe('startServer', () => {
     };
 
     const startup = startServer(dependencies);
+    await Promise.resolve();
     server.emit('error', failure);
 
     await expect(startup).rejects.toBe(failure);

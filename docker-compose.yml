@@ -1,0 +1,17 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      DB_PATH: /data/presight.sqlite
+      NODE_ENV: production
+      PORT: 3000
+    ports:
+      - '3000:3000'
+    restart: 'on-failure:3'
+    volumes:
+      - presight-data:/data
+
+volumes:
+  presight-data:

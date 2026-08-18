@@ -1,4 +1,7 @@
 import type { Server } from 'node:http';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import express from 'express';
 import request from 'supertest';
@@ -8,8 +11,13 @@ import { createApp } from './app';
 import { normalizeRequestId } from './middleware/request-id';
 
 describe('createApp', () => {
+  const temporaryDirectories: string[] = [];
+
   afterEach(() => {
     vi.restoreAllMocks();
+    for (const directory of temporaryDirectories.splice(0)) {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it('does not start listening while creating the application', () => {
@@ -123,4 +131,73 @@ describe('createApp', () => {
     ]);
     expect(JSON.stringify(entries)).not.toContain('s3cr3t-token');
   });
+
+  it('serves built static assets and the client entry document', async () => {
+    const staticDir = createStaticFixture();
+    const app = createApp({ staticDir });
+
+    const [indexResponse, assetResponse] = await Promise.all([
+      request(app).get('/'),
+      request(app).get('/app.js'),
+    ]);
+
+    expect(indexResponse.status).toBe(200);
+    expect(indexResponse.type).toBe('text/html');
+    expect(indexResponse.text).toContain('Presight fixture');
+    expect(assetResponse.status).toBe(200);
+    expect(assetResponse.type).toMatch(/javascript/);
+    expect(assetResponse.text).toBe('window.fixture = true;');
+  });
+
+  it('returns the client entry document for a non-API GET refresh', async () => {
+    const response = await request(
+      createApp({ staticDir: createStaticFixture() }),
+    )
+      .get('/directory/users/42')
+      .set('Accept', 'text/html');
+
+    expect(response.status).toBe(200);
+    expect(response.type).toBe('text/html');
+    expect(response.text).toContain('Presight fixture');
+  });
+
+  it.each(['/assets/missing.js', '/assets/missing'])(
+    'does not turn missing static asset %s into the client entry document',
+    async (assetPath) => {
+      const response = await request(
+        createApp({ staticDir: createStaticFixture() }),
+      )
+        .get(assetPath)
+        .set('Accept', '*/*');
+
+      expect(response.status).toBe(404);
+      expect(response.text).not.toContain('Presight fixture');
+    },
+  );
+
+  it('keeps unknown API routes as JSON 404 responses when static hosting is enabled', async () => {
+    const response = await request(
+      createApp({ staticDir: createStaticFixture() }),
+    )
+      .get('/api/client-route')
+      .set('Accept', 'text/html');
+
+    expect(response.status).toBe(404);
+    expect(response.type).toMatch(/json/);
+    expect(response.body.error).toMatchObject({
+      code: 'NOT_FOUND',
+      message: 'API route not found.',
+    });
+  });
+
+  function createStaticFixture(): string {
+    const directory = mkdtempSync(join(tmpdir(), 'presight-static-'));
+    temporaryDirectories.push(directory);
+    writeFileSync(
+      join(directory, 'index.html'),
+      '<!doctype html><title>Presight fixture</title>',
+    );
+    writeFileSync(join(directory, 'app.js'), 'window.fixture = true;');
+    return directory;
+  }
 });
