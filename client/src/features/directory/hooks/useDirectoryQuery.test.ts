@@ -170,7 +170,7 @@ describe('useDirectoryQuery', () => {
     expect(requests[1]!.url).toContain('page=1');
   });
 
-  it('shows only the new first page after changing conditions from page 3', async () => {
+  it('removes a departed page stack so returning to its key requests only page 1', async () => {
     const fetcher = vi.fn<typeof fetch>((input) => {
       const url = new URL(String(input), 'http://test');
       const pageNumber = Number(url.searchParams.get('page'));
@@ -192,6 +192,7 @@ describe('useDirectoryQuery', () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
+    client.setQueryData(['unrelated'], { preserved: true });
     const { result, rerender } = renderHook(
       ({ query }: { query: DirectoryQuery }) => useDirectoryQuery(query),
       { wrapper: wrapper(client), initialProps: { query: baseQuery } },
@@ -210,5 +211,16 @@ describe('useDirectoryQuery', () => {
       expect(result.current.data?.users.map(({ id }) => id)).toEqual([99]),
     );
     expect(String(fetcher.mock.calls.at(-1)![0])).toContain('page=1');
+
+    rerender({ query: baseQuery });
+    expect(result.current.data).toBeUndefined();
+    await waitFor(() =>
+      expect(result.current.data?.users.map(({ id }) => id)).toEqual([1]),
+    );
+    expect(fetcher).toHaveBeenCalledTimes(5);
+    expect(String(fetcher.mock.calls.at(-1)![0])).not.toContain('sort=age');
+    expect(String(fetcher.mock.calls.at(-1)![0])).toContain('page=1');
+
+    expect(client.getQueryData(['unrelated'])).toEqual({ preserved: true });
   });
 });

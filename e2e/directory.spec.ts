@@ -143,6 +143,44 @@ test('virtualized infinite scrolling preserves API order, resets conditions, and
   expect(renderedCardCount).toBeLessThan(24);
   expect(renderedCardCount).toBeLessThan(loadedTotal);
 
+  const sortResponse = waitForUsers(
+    page,
+    (url) =>
+      url.searchParams.get('sort') === 'age' &&
+      url.searchParams.get('page') === '1',
+  );
+  await page.getByRole('combobox', { name: 'Sort by' }).selectOption('age');
+  const sortPayload = (await (await sortResponse).json()) as UsersPayload;
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(
+    page.getByTestId('user-directory').locator('[role="listitem"]').first(),
+  ).toContainText(
+    `${sortPayload.data.users[0]!.firstName} ${sortPayload.data.users[0]!.lastName}`,
+  );
+
+  const backResponse = waitForUsers(
+    page,
+    (url) =>
+      url.searchParams.get('sort') === 'first_name' &&
+      url.searchParams.get('page') === '1',
+  );
+  await page.goBack();
+  const backPayload = (await (await backResponse).json()) as UsersPayload;
+  await expect(page).toHaveURL('/');
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page.getByTestId('user-directory')).toHaveAttribute(
+    'data-loaded-count',
+    String(backPayload.data.users.length),
+  );
+  expect(backPayload.data.pagination.page).toBe(1);
+  expect(backPayload.data.users).toHaveLength(40);
+  await expect(
+    page.getByTestId('user-directory').locator('[role="listitem"]').first(),
+  ).toContainText(
+    `${backPayload.data.users[0]!.firstName} ${backPayload.data.users[0]!.lastName}`,
+  );
+  await page.evaluate(() => window.scrollTo(0, 4_000));
+
   const searchResponse = waitForUsers(
     page,
     (url) =>
@@ -162,27 +200,15 @@ test('virtualized infinite scrolling preserves API order, resets conditions, and
     page.getByTestId(`user-card-${searchPayload.data.users[0]!.id}`),
   ).toBeVisible();
 
+  const clearResponse = waitForUsers(
+    page,
+    (url) => !url.searchParams.has('q') && url.searchParams.get('page') === '1',
+  );
   await page.getByRole('button', { name: 'Clear search' }).click();
-  await expect(page).toHaveURL('/');
+  const clearPayload = (await (await clearResponse).json()) as UsersPayload;
   await expect(page.getByTestId('user-directory')).toHaveAttribute(
     'data-loaded-count',
-    String(loadedTotal),
-  );
-  await page.evaluate(() => window.scrollTo(0, 4_000));
-
-  const sortResponse = waitForUsers(
-    page,
-    (url) =>
-      url.searchParams.get('sort') === 'age' &&
-      url.searchParams.get('page') === '1',
-  );
-  await page.getByRole('combobox', { name: 'Sort by' }).selectOption('age');
-  const sortPayload = (await (await sortResponse).json()) as UsersPayload;
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-  await expect(
-    page.getByTestId('user-directory').locator('[role="listitem"]').first(),
-  ).toContainText(
-    `${sortPayload.data.users[0]!.firstName} ${sortPayload.data.users[0]!.lastName}`,
+    String(clearPayload.data.users.length),
   );
 
   await page.evaluate(() => window.scrollTo(0, 4_000));
