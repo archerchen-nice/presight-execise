@@ -1,10 +1,27 @@
+import type { Server } from 'node:http';
+
+import express from 'express';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createApp } from './app';
 
 describe('createApp', () => {
-  it('creates an injectable Express application without opening a fixed port', async () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('does not start listening while creating the application', () => {
+    const listenSpy = vi
+      .spyOn(express.application, 'listen')
+      .mockReturnValue({} as Server);
+
+    createApp();
+
+    expect(listenSpy).not.toHaveBeenCalled();
+  });
+
+  it('creates an injectable Express application', async () => {
     const app = createApp();
 
     const response = await request(app).get('/');
