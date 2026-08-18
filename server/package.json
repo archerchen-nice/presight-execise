@@ -20,7 +20,10 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "start": "node dist/server.js",
-    "build": "tsc -p tsconfig.build.json",
+    "db:migrate": "tsx src/database/cli.ts migrate",
+    "db:seed": "tsx src/database/cli.ts seed",
+    "db:reset": "tsx src/database/cli.ts reset",
+    "build": "tsc -p tsconfig.build.json && node dist/database/copy-migrations.js",
     "test": "vitest run",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
