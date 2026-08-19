@@ -212,6 +212,52 @@ describe('useDirectoryQuery', () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
+  it('preserves loaded pages when the same query key remounts', async () => {
+    const fetcher = vi.fn<typeof fetch>((input) => {
+      const requestedPage = Number(
+        new URL(String(input), 'http://test').searchParams.get('page'),
+      );
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({ data: page(requestedPage, requestedPage === 1) }),
+          { status: 200 },
+        ),
+      );
+    });
+    vi.stubGlobal('fetch', fetcher);
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
+    });
+    const mounted = renderHook(() => useDirectoryQuery(baseQuery), {
+      wrapper: wrapper(client),
+    });
+
+    await waitFor(() => expect(mounted.result.current.data).toBeDefined());
+    await act(async () => mounted.result.current.fetchNextPage());
+    await waitFor(() =>
+      expect(mounted.result.current.data?.users.map(({ id }) => id)).toEqual([
+        1, 2,
+      ]),
+    );
+    expect(fetcher).toHaveBeenCalledTimes(2);
+
+    vi.useFakeTimers();
+    try {
+      mounted.unmount();
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+
+      const remounted = renderHook(() => useDirectoryQuery(baseQuery), {
+        wrapper: wrapper(client),
+      });
+      expect(remounted.result.current.data?.users.map(({ id }) => id)).toEqual([
+        1, 2,
+      ]);
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('cancels the old request and resets to page 1 when a condition changes', async () => {
     const requests: Array<{
       url: string;

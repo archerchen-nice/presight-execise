@@ -1,4 +1,5 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 
 import { ApiError } from '../../../shared/api-error';
 import { getUsers } from '../api/getUsers';
@@ -7,6 +8,7 @@ import type {
   DirectoryUser,
   UserDirectoryResponse,
 } from '../api/types';
+import { serializeDirectoryQuery } from '../query-state/directoryQueryState';
 
 export function directoryQueryKey(query: DirectoryQuery) {
   return ['directory', 'users', query] as const;
@@ -48,8 +50,15 @@ export function flattenDirectoryPages(pages: UserDirectoryResponse[]) {
 }
 
 export function useDirectoryQuery(query: DirectoryQuery) {
-  return useInfiniteQuery({
-    queryKey: directoryQueryKey(query),
+  const queryClient = useQueryClient();
+  const queryIdentity = serializeDirectoryQuery(query);
+  const queryKey = directoryQueryKey(query);
+  const previousQuery = useRef<{
+    identity: string;
+    key: ReturnType<typeof directoryQueryKey>;
+  } | null>(null);
+  const result = useInfiniteQuery({
+    queryKey,
     queryFn: ({ pageParam, signal }) => getUsers(query, pageParam, signal),
     initialPageParam: 1,
     getNextPageParam: (lastPage) =>
@@ -57,6 +66,16 @@ export function useDirectoryQuery(query: DirectoryQuery) {
         ? lastPage.pagination.page + 1
         : undefined,
     select: (data) => flattenDirectoryPages(data.pages),
-    gcTime: 0,
   });
+
+  useEffect(() => {
+    const previous = previousQuery.current;
+    if (previous && previous.identity !== queryIdentity) {
+      void queryClient.cancelQueries({ queryKey: previous.key, exact: true });
+      queryClient.removeQueries({ queryKey: previous.key, exact: true });
+    }
+    previousQuery.current = { identity: queryIdentity, key: queryKey };
+  }, [queryClient, queryIdentity, queryKey]);
+
+  return result;
 }
