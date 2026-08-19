@@ -64,11 +64,13 @@ describe('directoryQueryKey', () => {
     ).toEqual([
       'directory',
       'users',
-      'Anne Marie',
-      ['Brazilian', 'Canadian'],
-      ['Chess', 'Reading'],
-      'age',
-      'desc',
+      {
+        q: 'Anne Marie',
+        nationalities: ['Brazilian', 'Canadian'],
+        hobbies: ['Chess', 'Reading'],
+        sort: 'age',
+        direction: 'desc',
+      },
     ]);
   });
 });
@@ -126,7 +128,10 @@ describe('useDirectoryQuery', () => {
             request.signal?.addEventListener(
               'abort',
               () => {
-                const error = new DOMException('The request was aborted.', 'AbortError');
+                const error = new DOMException(
+                  'The request was aborted.',
+                  'AbortError',
+                );
                 request.outcome = 'rejected';
                 request.error = error;
                 reject(error);
@@ -167,9 +172,9 @@ describe('useDirectoryQuery', () => {
     await waitFor(() =>
       expect(result.current.data?.users.map(({ id }) => id)).toEqual([1]),
     );
-    expect(requests.filter(({ outcome }) => outcome === 'fulfilled')).toHaveLength(
-      1,
-    );
+    expect(
+      requests.filter(({ outcome }) => outcome === 'fulfilled'),
+    ).toHaveLength(1);
     expect(requests[1]!.signal?.aborted).toBe(false);
   });
 

@@ -9,14 +9,15 @@ import { SortControls } from '../../features/directory/components/SortControls';
 import { UserVirtualList } from '../../features/directory/components/UserVirtualList';
 import { useDirectoryActions } from '../../features/directory/hooks/useDirectoryActions';
 import { useDirectoryQuery } from '../../features/directory/hooks/useDirectoryQuery';
+import { serializeDirectoryQuery } from '../../features/directory/query-state/directoryQueryState';
 import type { DirectoryUser } from '../../features/directory/api/types';
 import { UserDetailDialog } from '../../features/user-detail/UserDetailDialog';
 
 export function UserDirectoryPage() {
   const actions = useDirectoryActions();
   const directory = useDirectoryQuery(actions.query);
-  const queryFingerprint = JSON.stringify(actions.query);
-  const previousQuery = useRef(queryFingerprint);
+  const queryIdentity = serializeDirectoryQuery(actions.query);
+  const previousQuery = useRef(queryIdentity);
   const [selectedUser, setSelectedUser] = useState<DirectoryUser | null>(null);
   const detailTrigger = useRef<HTMLButtonElement | null>(null);
 
@@ -26,10 +27,10 @@ export function UserDirectoryPage() {
   };
 
   useEffect(() => {
-    if (previousQuery.current === queryFingerprint) return;
-    previousQuery.current = queryFingerprint;
+    if (previousQuery.current === queryIdentity) return;
+    previousQuery.current = queryIdentity;
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [queryFingerprint]);
+  }, [queryIdentity]);
 
   return (
     <main className="page-shell" id="main-content">
@@ -94,7 +95,7 @@ export function UserDirectoryPage() {
               <DirectoryStateView state="empty" />
             ) : (
               <UserVirtualList
-                key={queryFingerprint}
+                key={queryIdentity}
                 users={directory.data.users}
                 hasNextPage={directory.hasNextPage}
                 isFetchingNextPage={directory.isFetchingNextPage}

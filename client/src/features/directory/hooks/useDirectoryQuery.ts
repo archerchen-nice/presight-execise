@@ -1,5 +1,4 @@
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef } from 'react';
+import { useInfiniteQuery } from '@tanstack/react-query';
 
 import { ApiError } from '../../../shared/api-error';
 import { getUsers } from '../api/getUsers';
@@ -10,15 +9,7 @@ import type {
 } from '../api/types';
 
 export function directoryQueryKey(query: DirectoryQuery) {
-  return [
-    'directory',
-    'users',
-    query.q,
-    query.nationalities,
-    query.hobbies,
-    query.sort,
-    query.direction,
-  ] as const;
+  return ['directory', 'users', query] as const;
 }
 
 export function flattenDirectoryPages(pages: UserDirectoryResponse[]) {
@@ -57,37 +48,15 @@ export function flattenDirectoryPages(pages: UserDirectoryResponse[]) {
 }
 
 export function useDirectoryQuery(query: DirectoryQuery) {
-  const queryClient = useQueryClient();
-  const queryFingerprint = JSON.stringify(query);
-  const stableQuery = useMemo(
-    () => JSON.parse(queryFingerprint) as DirectoryQuery,
-    [queryFingerprint],
-  );
-  const queryKey = useMemo(() => directoryQueryKey(stableQuery), [stableQuery]);
-  const previousQuery = useRef<{
-    fingerprint: string;
-    key: ReturnType<typeof directoryQueryKey>;
-  } | null>(null);
-  const result = useInfiniteQuery({
-    queryKey,
-    queryFn: ({ pageParam, signal }) =>
-      getUsers(stableQuery, pageParam, signal),
+  return useInfiniteQuery({
+    queryKey: directoryQueryKey(query),
+    queryFn: ({ pageParam, signal }) => getUsers(query, pageParam, signal),
     initialPageParam: 1,
     getNextPageParam: (lastPage) =>
       lastPage.pagination.hasNextPage
         ? lastPage.pagination.page + 1
         : undefined,
     select: (data) => flattenDirectoryPages(data.pages),
+    gcTime: 0,
   });
-
-  useEffect(() => {
-    const previous = previousQuery.current;
-    if (previous && previous.fingerprint !== queryFingerprint) {
-      void queryClient.cancelQueries({ queryKey: previous.key, exact: true });
-      queryClient.removeQueries({ queryKey: previous.key, exact: true });
-    }
-    previousQuery.current = { fingerprint: queryFingerprint, key: queryKey };
-  }, [queryClient, queryFingerprint, queryKey]);
-
-  return result;
 }
