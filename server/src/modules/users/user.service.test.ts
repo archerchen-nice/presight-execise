@@ -45,7 +45,7 @@ describe('getUserDirectory', () => {
         id: 7,
         avatar: '/avatars/avatar-1.jpg',
         firstName: 'Same',
-        lastName: 'Tie',
+        lastName: 'Taylor',
         age: 42,
         nationality: 'Brazilian',
         hobbies: ['Chess', 'Hiking', 'Photography', 'Reading'],

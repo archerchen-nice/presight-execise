@@ -113,7 +113,7 @@ describe('deterministic seed data', () => {
         id: 1,
         first_name: 'Anne Marie',
         last_name: "O'Neil",
-        age: 0,
+        age: 16,
         nationality: 'Emirati',
         hobby_count: 0,
       },
@@ -121,14 +121,14 @@ describe('deterministic seed data', () => {
         id: 2,
         first_name: 'alice',
         last_name: 'McDonald',
-        age: 120,
+        age: 80,
         nationality: 'Canadian',
         hobby_count: 1,
       },
       {
         id: 3,
         first_name: 'ALICE',
-        last_name: 'McDonald',
+        last_name: 'MacDonald',
         age: 35,
         nationality: 'Canadian',
         hobby_count: 2,
@@ -160,7 +160,7 @@ describe('deterministic seed data', () => {
       {
         id: 7,
         first_name: 'Same',
-        last_name: 'Tie',
+        last_name: 'Taylor',
         age: 42,
         nationality: 'Brazilian',
         hobby_count: 4,
@@ -216,7 +216,7 @@ describe('deterministic seed data', () => {
 
     expect(tableCount('users')).toBe(240);
     expect(boundarySnapshot()).toEqual(firstSnapshot);
-    expect(firstSnapshot).toContain('1|Anne Marie|0');
+    expect(firstSnapshot).toContain('1|Anne Marie|16');
   });
 
   it('does not route ordinary lifecycle scripts through db:reset', () => {

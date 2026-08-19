@@ -96,7 +96,7 @@ The text filter value, selected hobbies, selected nationalities, sort field, and
 
 - Keep the database setup easy to run locally.
 - Include seed logic or a documented command that creates the SQLite database.
-- Include a `Dockerfile` and `docker-compose.yml` that can run the application locally.
+- Include `deployment/Dockerfile` and `deployment/docker-compose.yaml` to run the application locally.
 
 ## Evaluation Focus
 
@@ -114,7 +114,7 @@ We will pay particular attention to:
 Please provide:
 
 - Source code for the React client and Node.js server.
-- A `Dockerfile` and `docker-compose.yml`.
+- `deployment/Dockerfile` and `deployment/docker-compose.yaml`.
 - Instructions for setup, database seeding, and running locally.
 - Instructions for running with Docker Compose.
 
@@ -178,21 +178,34 @@ A browser refresh on an extensionless client route returns `client/dist/index.ht
 
 ## Docker Compose
 
-Build and start the one-service production deployment:
+Build and start the production deployment. The Node.js container serves both
+the API and the built React application; SQLite is embedded in the application
+and does not require a separate database container:
 
 ```bash
-docker compose up --build -d
-docker compose logs -f app
+./deployment/start.sh
 ```
 
 Open `http://localhost:3000`; the directory API is under `http://localhost:3000/api/users`, and readiness is under `http://localhost:3000/api/health`. The container runs as the unprivileged `node` user. SQLite is stored at `/data/presight.sqlite` in the named `presight-data` volume, so ordinary stops and restarts preserve the same records:
 
 ```bash
-docker compose restart app
-docker compose down
+./deployment/stop.sh
+./deployment/start.sh
 ```
 
-`docker compose down` preserves the named volume. **Data deletion warning:** `docker compose down --volumes` permanently removes the Compose volume and its SQLite database; the next start creates and seeds a fresh database.
+Remove this project's containers, network, and images while preserving its SQLite data:
+
+```bash
+./deployment/clear.sh
+```
+
+The application runs migrations on startup and seeds 240 test users when the
+database is empty. Run the commands above from the repository root; each script
+resolves the Compose file relative to its own location. `stop.sh` and `clear.sh`
+preserve the named volume. **Data deletion warning:**
+`docker compose --project-name presight-exercise --file deployment/docker-compose.yaml down --volumes`
+permanently removes the Compose volume and its SQLite database; the next start
+creates and seeds a fresh database.
 
 ## Configuration
 
@@ -210,4 +223,4 @@ If port 3000 is occupied locally, choose another server port, for example `PORT=
 - `better_sqlite3.node` or `NODE_MODULE_VERSION` errors: use Node.js 22 and rerun `corepack yarn install --frozen-lockfile` so the native dependency matches the runtime ABI.
 - SQLite `readonly`/`SQLITE_CANTOPEN`: ensure the parent directory of `DB_PATH` exists and is writable. Compose creates `/data` with ownership for the `node` user.
 - A blank or stale production UI: rerun `corepack yarn build` before `corepack yarn start`; development uses the separate Vite URL.
-- Container startup failures: inspect `docker compose ps` and `docker compose logs app`. Compose retries failed startup at most three times, rather than hiding a persistent migration or filesystem error.
+- Container startup failures: inspect `docker compose --project-name presight-exercise --file deployment/docker-compose.yaml ps` and `docker compose --project-name presight-exercise --file deployment/docker-compose.yaml logs app`. Compose retries failed startup at most three times, rather than hiding a persistent migration or filesystem error.

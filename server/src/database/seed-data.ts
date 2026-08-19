@@ -84,16 +84,26 @@ const FIRST_NAMES = [
 ] as const;
 
 const LAST_NAMES = [
+  'Silva',
   'Khan',
   'Smith',
   'Garcia',
   'Patel',
   'Kim',
   'Brown',
-  'Silva',
   'Martin',
   'Chen',
   'Wilson',
+  'Johnson',
+  'Davis',
+  'Rodriguez',
+  'Martinez',
+  'Lee',
+  'Walker',
+  'Thompson',
+  'Nguyen',
+  'Hassan',
+  'Rossi',
 ] as const;
 
 const AVATAR_URLS = [
@@ -105,9 +115,9 @@ const AVATAR_URLS = [
 ] as const;
 
 const BOUNDARY_USERS: SeedUser[] = [
-  boundaryUser(1, 'Anne Marie', "O'Neil", 0, 'Emirati', []),
-  boundaryUser(2, 'alice', 'McDonald', 120, 'Canadian', ['Reading']),
-  boundaryUser(3, 'ALICE', 'McDonald', 35, 'Canadian', ['Reading', 'Chess']),
+  boundaryUser(1, 'Anne Marie', "O'Neil", 16, 'Emirati', []),
+  boundaryUser(2, 'alice', 'McDonald', 80, 'Canadian', ['Reading']),
+  boundaryUser(3, 'ALICE', 'MacDonald', 35, 'Canadian', ['Reading', 'Chess']),
   boundaryUser(4, 'Percent%', 'Under_score', 35, 'Canadian', [
     'Reading',
     'Chess',
@@ -115,7 +125,7 @@ const BOUNDARY_USERS: SeedUser[] = [
   ]),
   boundaryUser(5, 'Back\\Slash', 'Tie', 42, 'Brazilian', HOBBIES.slice(0, 10)),
   boundaryUser(6, 'Same', 'Tie', 42, 'Brazilian', HOBBIES.slice(0, 4)),
-  boundaryUser(7, 'Same', 'Tie', 42, 'Brazilian', HOBBIES.slice(0, 4)),
+  boundaryUser(7, 'Same', 'Taylor', 42, 'Brazilian', HOBBIES.slice(0, 4)),
 ];
 
 export function createSeedUsers(total = 240): SeedUser[] {
@@ -135,7 +145,10 @@ export function createSeedUsers(total = 240): SeedUser[] {
         id,
         avatarUrl: avatarUrl(id),
         firstName: FIRST_NAMES[(id * 5) % FIRST_NAMES.length]!,
-        lastName: LAST_NAMES[(id * 3) % LAST_NAMES.length]!,
+        lastName:
+          LAST_NAMES[
+            Math.floor(offset / FIRST_NAMES.length) % LAST_NAMES.length
+          ]!,
         age: 18 + ((id * 7) % 63),
         nationality: NATIONALITIES[(id * 11) % NATIONALITIES.length]!,
         hobbies: Array.from(
