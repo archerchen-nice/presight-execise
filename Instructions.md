@@ -5,7 +5,7 @@
 - React client: `client/`
 - Node.js server: `server/`
 - Dockerfile: `deployment/Dockerfile`
-- Docker Compose: `deployment/docker-compose.yaml`
+- Docker Compose: `deployment/docker-compose.yml`
 
 ## Run Locally
 
