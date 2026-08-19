@@ -7,6 +7,18 @@
 - Dockerfile: `deployment/Dockerfile`
 - Docker Compose: `deployment/docker-compose.yaml`
 
+## Run Locally
+
+Requires Node.js 22 and Corepack.
+
+```bash
+corepack yarn install --frozen-lockfile
+corepack yarn db:migrate
+corepack yarn db:seed
+corepack yarn dev
+```
+
+Open <http://localhost:5173>. Press `Ctrl+C` to stop the client and server.
 
 ## Run with Docker Compose
 
