@@ -144,9 +144,7 @@ describe('UserDirectoryPage', () => {
     expect(screen.queryByRole('button', { name: 'Filters' })).toBeNull();
 
     await interaction.click(nationalities);
-    await interaction.click(
-      screen.getByRole('option', { name: 'Canadian 12' }),
-    );
+    await interaction.click(screen.getByRole('option', { name: 'Canadian' }));
     await waitFor(() =>
       expect(
         fetcher.mock.calls.some(([url]) =>
@@ -161,6 +159,21 @@ describe('UserDirectoryPage', () => {
     expect(within(sidebar).getByText('Canadian')).toBeVisible();
     expect(within(sidebar).getByText('12')).toBeVisible();
     expect(within(sidebar).queryByRole('button')).not.toBeInTheDocument();
+
+    await interaction.click(screen.getByRole('option', { name: 'Brazilian' }));
+    await waitFor(() =>
+      expect(
+        fetcher.mock.calls.some(([url]) => {
+          const requestUrl = new URL(String(url), 'http://localhost');
+          return (
+            requestUrl.searchParams
+              .getAll('nationality')
+              .includes('Canadian') &&
+            requestUrl.searchParams.getAll('nationality').includes('Brazilian')
+          );
+        }),
+      ).toBe(true),
+    );
     expect(screen.getByText('1 of 1 users')).toBeVisible();
     expect(screen.getByText('Page 1 of 1')).toBeVisible();
   });
@@ -276,7 +289,7 @@ describe('UserDirectoryPage', () => {
     renderPage('/?q=alice');
 
     const card = await screen.findByTestId('user-card-3');
-    expect(within(card).getByText('Canadian · 35 years old')).toBeVisible();
+    expect(within(card).getByText('Canadian 35')).toBeVisible();
     expect(within(card).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(fetcher).toHaveBeenCalledTimes(2);
@@ -300,7 +313,7 @@ describe('UserDirectoryPage', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('renders response facet counts and immediately requests a toggled filter without retaining old candidates', async () => {
+  it('refreshes sidebar facets after a hobby filter while keeping dictionary options available', async () => {
     const requests: Array<{
       url: string;
       resolve: (response: Response) => void;
@@ -324,43 +337,43 @@ describe('UserDirectoryPage', () => {
       response([user], 200, {
         facets: {
           nationalities: [{ value: 'Canadian', count: 7 }],
-          hobbies: [{ value: 'Chess', count: 5 }],
+          hobbies: [
+            { value: 'Chess', count: 5 },
+            { value: 'Reading', count: 4 },
+          ],
         },
       }),
     );
 
-    const nationalityFilter = screen.getByRole('combobox', {
-      name: 'Nationalities',
-    });
-    fireEvent.focus(nationalityFilter);
-    const canadian = await screen.findByRole('option', {
-      name: 'Canadian 7',
-    });
     const hobbyFilter = screen.getByRole('combobox', { name: 'Hobbies' });
     fireEvent.focus(hobbyFilter);
-    expect(screen.getByRole('option', { name: 'Chess 5' })).toBeVisible();
-    fireEvent.focus(nationalityFilter);
-    fireEvent.click(canadian);
+    expect(await screen.findByRole('option', { name: 'Chess' })).toBeVisible();
+    expect(screen.getByRole('option', { name: 'Sailing' })).toBeVisible();
+    fireEvent.click(screen.getByRole('option', { name: 'Chess' }));
 
     await waitFor(() => expect(requests).toHaveLength(2));
-    expect(requests[1]?.url).toContain('nationality=Canadian');
-    expect(screen.getByText('Nationality: Canadian')).toBeVisible();
-    expect(
-      screen.queryByRole('option', { name: 'Canadian 7' }),
-    ).not.toBeInTheDocument();
+    expect(requests[1]?.url).toContain('hobby=Chess');
+    expect(screen.getByText('Hobby: Chess')).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('Loading users');
 
     requests[1]?.resolve(
-      response([], 200, {
-        query: { nationalities: ['Canadian'] },
-        facets: { nationalities: [], hobbies: [] },
+      response([user], 200, {
+        query: { hobbies: ['Chess'] },
+        facets: {
+          nationalities: [{ value: 'Canadian', count: 1 }],
+          hobbies: [
+            { value: 'Chess', count: 1 },
+            { value: 'Sailing', count: 1 },
+          ],
+        },
       }),
     );
-    expect(await screen.findByText('No users found')).toBeVisible();
-    expect(screen.getByText('Nationality: Canadian')).toBeVisible();
-    expect(
-      screen.queryByRole('option', { name: 'Canadian 7' }),
-    ).not.toBeInTheDocument();
+    const sidebar = await screen.findByRole('complementary', {
+      name: 'Top filters for current results',
+    });
+    expect(within(sidebar).getByText('Sailing')).toBeVisible();
+    expect(within(sidebar).queryByText('Reading')).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Reading' })).toBeVisible();
   });
 
   it('keeps syntactically valid unknown URL filters recoverable on initial loading and zero results', async () => {

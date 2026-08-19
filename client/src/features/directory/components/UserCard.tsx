@@ -13,7 +13,7 @@ export function UserCard({ user }: { user: DirectoryUser }) {
         <div className="user-card__content">
           <h2>{name}</h2>
           <p className="user-card__facts">
-            {user.nationality} · {user.age} years old
+            {user.nationality} {user.age}
           </p>
           {user.hobbies.length > 0 ? (
             <div className="hobby-list" aria-label="Hobbies">

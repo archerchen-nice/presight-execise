@@ -46,14 +46,12 @@ export function UserDirectoryPage() {
           <FilterMultiCombobox
             label="Nationalities"
             dictionary={filterDictionary.data?.nationalities ?? []}
-            facets={directory.data?.facets.nationalities ?? []}
             selected={actions.query.nationalities}
             onToggle={actions.toggleNationality}
           />
           <FilterMultiCombobox
             label="Hobbies"
             dictionary={filterDictionary.data?.hobbies ?? []}
-            facets={directory.data?.facets.hobbies ?? []}
             selected={actions.query.hobbies}
             onToggle={actions.toggleHobby}
           />

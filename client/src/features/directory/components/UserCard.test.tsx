@@ -19,7 +19,9 @@ describe('UserCard', () => {
     render(<UserCard user={user} />);
 
     expect(screen.getByRole('heading', { name: 'Back Slash' })).toBeVisible();
-    expect(screen.getByText('Brazilian · 42 years old')).toBeVisible();
+    expect(screen.getByText('Brazilian 42')).toBeVisible();
+    expect(screen.queryByText('Brazilian · 42')).not.toBeInTheDocument();
+    expect(screen.queryByText(/years old/i)).not.toBeInTheDocument();
     expect(screen.queryByText('Nationality')).not.toBeInTheDocument();
     expect(screen.queryByText('Age')).not.toBeInTheDocument();
     expect(screen.getByText('Reading')).toBeVisible();

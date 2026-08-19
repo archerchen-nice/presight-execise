@@ -198,9 +198,10 @@ a {
   background: var(--color-surface);
 }
 
-.facet-summary-sidebar h2 {
+.facet-summary-sidebar__title {
   margin: 0 0 12px;
-  font-size: 1rem;
+  font-size: 1.25rem;
+  font-weight: 800;
 }
 
 .facet-summary-sidebar ul {

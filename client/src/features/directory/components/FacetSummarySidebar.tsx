@@ -28,7 +28,7 @@ function FacetList({
 }) {
   return (
     <section>
-      <h2>{title}</h2>
+      <h2 className="facet-summary-sidebar__title">{title}</h2>
       {values.length === 0 ? (
         <p className="facet-summary-sidebar__empty">No values</p>
       ) : (

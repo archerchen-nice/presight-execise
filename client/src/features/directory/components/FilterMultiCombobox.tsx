@@ -1,24 +1,15 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
-import type { FacetValue } from '../api/types';
-
 interface FilterMultiComboboxProps {
   label: string;
   dictionary: readonly string[];
-  facets: readonly FacetValue[];
   selected: readonly string[];
   onToggle: (value: string) => void;
-}
-
-interface DisplayOption {
-  value: string;
-  count?: number;
 }
 
 export function FilterMultiCombobox({
   label,
   dictionary,
-  facets,
   selected,
   onToggle,
 }: FilterMultiComboboxProps) {
@@ -28,8 +19,8 @@ export function FilterMultiCombobox({
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const options = useMemo(
-    () => buildOptions(input, dictionary, facets),
-    [dictionary, facets, input],
+    () => filterOptions(input, dictionary),
+    [dictionary, input],
   );
   const selectedKeys = useMemo(
     () => new Set(selected.map(canonicalKey)),
@@ -92,7 +83,7 @@ export function FilterMultiCombobox({
           } else if (event.key === 'Enter' && open && activeIndex >= 0) {
             event.preventDefault();
             const option = options[activeIndex];
-            if (option) onToggle(option.value);
+            if (option) onToggle(option);
           } else if (event.key === 'Escape') {
             event.preventDefault();
             setOpen(false);
@@ -111,10 +102,8 @@ export function FilterMultiCombobox({
           {options.length === 0 ? (
             <li className="filter-combobox__empty">No matching options</li>
           ) : (
-            options.map(({ value, count }, index) => {
+            options.map((value, index) => {
               const isSelected = selectedKeys.has(canonicalKey(value));
-              const accessibleName =
-                count === undefined ? value : `${value} ${count}`;
               return (
                 <li key={canonicalKey(value)}>
                   <button
@@ -122,7 +111,6 @@ export function FilterMultiCombobox({
                     className="filter-combobox__option"
                     type="button"
                     role="option"
-                    aria-label={accessibleName}
                     aria-selected={isSelected}
                     tabIndex={-1}
                     data-active={index === activeIndex ? 'true' : undefined}
@@ -133,9 +121,6 @@ export function FilterMultiCombobox({
                       {isSelected ? '✓' : ''}
                     </span>
                     <span>{value}</span>
-                    {count === undefined ? null : (
-                      <span className="facet-count">{count}</span>
-                    )}
                   </button>
                 </li>
               );
@@ -147,20 +132,10 @@ export function FilterMultiCombobox({
   );
 }
 
-function buildOptions(
-  input: string,
-  dictionary: readonly string[],
-  facets: readonly FacetValue[],
-): DisplayOption[] {
+function filterOptions(input: string, dictionary: readonly string[]) {
   const query = canonicalKey(input.trim());
-  if (query === '') return facets.slice(0, 20);
-
-  const counts = new Map(
-    facets.map(({ value, count }) => [canonicalKey(value), count]),
-  );
-  return dictionary
-    .filter((value) => canonicalKey(value).includes(query))
-    .map((value) => ({ value, count: counts.get(canonicalKey(value)) }));
+  if (query === '') return dictionary;
+  return dictionary.filter((value) => canonicalKey(value).includes(query));
 }
 
 function canonicalKey(value: string) {

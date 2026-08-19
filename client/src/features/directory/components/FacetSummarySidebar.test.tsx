@@ -23,8 +23,12 @@ describe('FacetSummarySidebar', () => {
     const sidebar = screen.getByRole('complementary', {
       name: 'Top filters for current results',
     });
-    expect(within(sidebar).getByText('Nationalities')).toBeVisible();
-    expect(within(sidebar).getByText('Hobbies')).toBeVisible();
+    expect(within(sidebar).getByText('Nationalities')).toHaveClass(
+      'facet-summary-sidebar__title',
+    );
+    expect(within(sidebar).getByText('Hobbies')).toHaveClass(
+      'facet-summary-sidebar__title',
+    );
     expect(within(sidebar).getAllByRole('listitem')).toHaveLength(4);
     expect(within(sidebar).getByText('Canadian')).toBeVisible();
     expect(within(sidebar).getByText('12')).toBeVisible();
