@@ -8,11 +8,6 @@ export function createErrorHandler(
   logger: Logger = consoleLogger,
 ): ErrorRequestHandler {
   return (error, request, response, next) => {
-    if (response.headersSent) {
-      next(error);
-      return;
-    }
-
     const knownError = error instanceof AppError;
     const code = knownError ? error.code : ERROR_CODES.internal;
     const requestId = String(response.locals.requestId);
@@ -23,6 +18,13 @@ export function createErrorHandler(
       path: request.path === '/api/users' ? '/api/users' : '/api/*',
       category: knownError ? 'expected' : 'unexpected',
     });
+
+    if (response.headersSent) {
+      const sanitizedError = new Error('An unexpected error occurred.');
+      sanitizedError.stack = 'Error: An unexpected error occurred.';
+      next(sanitizedError);
+      return;
+    }
 
     if (knownError) {
       response.status(error.status).json({
