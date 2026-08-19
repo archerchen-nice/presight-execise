@@ -100,6 +100,79 @@ describe('flattenDirectoryPages', () => {
 });
 
 describe('useDirectoryQuery', () => {
+  it('issues two initial page 1 requests in StrictMode, aborting only the first before the second succeeds', async () => {
+    type TrackedRequest = {
+      url: string;
+      signal?: AbortSignal;
+      outcome: 'pending' | 'fulfilled' | 'rejected';
+      error?: unknown;
+      resolve: (value: Response) => void;
+    };
+    const requests: TrackedRequest[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (input: string | URL | Request, init?: RequestInit) =>
+          new Promise<Response>((resolve, reject) => {
+            const request: TrackedRequest = {
+              url: String(input),
+              signal: init?.signal ?? undefined,
+              outcome: 'pending',
+              resolve: (value) => {
+                request.outcome = 'fulfilled';
+                resolve(value);
+              },
+            };
+            request.signal?.addEventListener(
+              'abort',
+              () => {
+                const error = new DOMException('The request was aborted.', 'AbortError');
+                request.outcome = 'rejected';
+                request.error = error;
+                reject(error);
+              },
+              { once: true },
+            );
+            requests.push(request);
+          }),
+      ),
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const { result } = renderHook(() => useDirectoryQuery(baseQuery), {
+      wrapper: wrapper(client),
+      reactStrictMode: true,
+    });
+
+    await waitFor(() => expect(requests).toHaveLength(2));
+    expect(
+      requests.map(({ url }) =>
+        new URL(url, 'http://test').searchParams.get('page'),
+      ),
+    ).toEqual(['1', '1']);
+    expect(requests[0]!.signal?.aborted).toBe(true);
+    expect(requests[0]).toMatchObject({
+      outcome: 'rejected',
+      error: expect.objectContaining({ name: 'AbortError' }),
+    });
+    expect(requests[1]!.signal?.aborted).toBe(false);
+
+    await act(async () => {
+      requests[1]!.resolve(
+        new Response(JSON.stringify({ data: page(1, false) }), { status: 200 }),
+      );
+    });
+
+    await waitFor(() =>
+      expect(result.current.data?.users.map(({ id }) => id)).toEqual([1]),
+    );
+    expect(requests.filter(({ outcome }) => outcome === 'fulfilled')).toHaveLength(
+      1,
+    );
+    expect(requests[1]!.signal?.aborted).toBe(false);
+  });
+
   it('starts at page 1, forwards AbortSignal, and advances only while hasNextPage', async () => {
     const fetcher = vi.fn<typeof fetch>((input) => {
       const requestedPage = Number(
@@ -280,6 +353,98 @@ describe('useDirectoryQuery', () => {
     expect(String(fetcher.mock.calls.at(-1)![0])).not.toContain('sort=age');
     expect(String(fetcher.mock.calls.at(-1)![0])).toContain('page=1');
 
+    expect(client.getQueryData(['unrelated'])).toEqual({ preserved: true });
+  });
+
+  it('aborts a pending page 2 when switching conditions and refetches page 1 when returning', async () => {
+    type PendingRequest = {
+      url: string;
+      signal?: AbortSignal;
+      resolve: (value: Response) => void;
+    };
+    const requests: PendingRequest[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (input: string | URL | Request, init?: RequestInit) =>
+          new Promise<Response>((resolve) => {
+            requests.push({
+              url: String(input),
+              signal: init?.signal ?? undefined,
+              resolve,
+            });
+          }),
+      ),
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    client.setQueryData(['unrelated'], { preserved: true });
+    const queryB: DirectoryQuery = { ...baseQuery, sort: 'age' };
+    const { result, rerender } = renderHook(
+      ({ query }: { query: DirectoryQuery }) => useDirectoryQuery(query),
+      { wrapper: wrapper(client), initialProps: { query: baseQuery } },
+    );
+
+    await waitFor(() => expect(requests).toHaveLength(1));
+    await act(async () => {
+      requests[0]!.resolve(
+        new Response(JSON.stringify({ data: page(1, true) }), { status: 200 }),
+      );
+    });
+    await waitFor(() =>
+      expect(result.current.data?.users.map(({ id }) => id)).toEqual([1]),
+    );
+
+    act(() => {
+      void result.current.fetchNextPage();
+    });
+    await waitFor(() => expect(requests).toHaveLength(2));
+    expect(requests[1]!.url).toContain('page=2');
+    expect(requests[1]!.signal?.aborted).toBe(false);
+
+    rerender({ query: queryB });
+    await waitFor(() => expect(requests).toHaveLength(3));
+    expect(requests[1]!.signal?.aborted).toBe(true);
+    expect(requests[2]!.url).toContain('sort=age');
+    expect(requests[2]!.url).toContain('page=1');
+
+    const bPageOne = page(1, false);
+    bPageOne.users[0] = {
+      ...bPageOne.users[0]!,
+      id: 99,
+      firstName: 'Query B',
+    };
+    bPageOne.query = queryB;
+    await act(async () => {
+      requests[2]!.resolve(
+        new Response(JSON.stringify({ data: bPageOne }), { status: 200 }),
+      );
+    });
+    await waitFor(() =>
+      expect(result.current.data?.users.map(({ id }) => id)).toEqual([99]),
+    );
+
+    await act(async () => {
+      requests[1]!.resolve(
+        new Response(JSON.stringify({ data: page(2, false) }), { status: 200 }),
+      );
+    });
+    expect(result.current.data?.users.map(({ id }) => id)).toEqual([99]);
+
+    rerender({ query: baseQuery });
+    expect(result.current.data).toBeUndefined();
+    await waitFor(() => expect(requests).toHaveLength(4));
+    expect(requests[3]!.url).not.toContain('sort=age');
+    expect(requests[3]!.url).toContain('page=1');
+    await act(async () => {
+      requests[3]!.resolve(
+        new Response(JSON.stringify({ data: page(1, true) }), { status: 200 }),
+      );
+    });
+    await waitFor(() =>
+      expect(result.current.data?.users.map(({ id }) => id)).toEqual([1]),
+    );
     expect(client.getQueryData(['unrelated'])).toEqual({ preserved: true });
   });
 });
