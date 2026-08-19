@@ -1,30 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
+import { DirectoryPaginationSummary } from '../../features/directory/components/DirectoryPaginationSummary';
 import { DirectorySearch } from '../../features/directory/components/DirectorySearch';
 import { DirectoryStateView } from '../../features/directory/components/DirectoryStateView';
-import { FilterSidebar } from '../../features/directory/components/FilterSidebar';
-import { MobileFilterDrawer } from '../../features/directory/components/MobileFilterDrawer';
+import { FacetSummarySidebar } from '../../features/directory/components/FacetSummarySidebar';
+import { FilterMultiCombobox } from '../../features/directory/components/FilterMultiCombobox';
 import { SelectedFilters } from '../../features/directory/components/SelectedFilters';
 import { SortControls } from '../../features/directory/components/SortControls';
 import { UserVirtualList } from '../../features/directory/components/UserVirtualList';
 import { useDirectoryActions } from '../../features/directory/hooks/useDirectoryActions';
 import { useDirectoryQuery } from '../../features/directory/hooks/useDirectoryQuery';
+import { useFilterDictionary } from '../../features/directory/hooks/useFilterDictionary';
 import { serializeDirectoryQuery } from '../../features/directory/query-state/directoryQueryState';
-import type { DirectoryUser } from '../../features/directory/api/types';
-import { UserDetailDialog } from '../../features/user-detail/UserDetailDialog';
 
 export function UserDirectoryPage() {
   const actions = useDirectoryActions();
   const directory = useDirectoryQuery(actions.query);
+  const filterDictionary = useFilterDictionary();
   const queryIdentity = serializeDirectoryQuery(actions.query);
   const previousQuery = useRef(queryIdentity);
-  const [selectedUser, setSelectedUser] = useState<DirectoryUser | null>(null);
-  const detailTrigger = useRef<HTMLButtonElement | null>(null);
-
-  const closeDetails = () => {
-    setSelectedUser(null);
-    queueMicrotask(() => detailTrigger.current?.focus());
-  };
 
   useEffect(() => {
     if (previousQuery.current === queryIdentity) return;
@@ -41,33 +35,58 @@ export function UserDirectoryPage() {
       </header>
 
       <section className="directory-toolbar" aria-label="Directory controls">
-        <DirectorySearch
-          value={actions.searchDraft}
-          onChange={actions.setSearchDraft}
-          onClear={actions.clearSearch}
-        />
-        <SortControls
-          sort={actions.query.sort}
-          direction={actions.query.direction}
-          onSortChange={actions.setSort}
-          onDirectionChange={actions.setDirection}
+        <div className="directory-toolbar__search-row">
+          <DirectorySearch
+            value={actions.searchDraft}
+            onChange={actions.setSearchDraft}
+            onClear={actions.clearSearch}
+          />
+        </div>
+        <div className="directory-toolbar__filter-row">
+          <FilterMultiCombobox
+            label="Nationalities"
+            dictionary={filterDictionary.data?.nationalities ?? []}
+            facets={directory.data?.facets.nationalities ?? []}
+            selected={actions.query.nationalities}
+            onToggle={actions.toggleNationality}
+          />
+          <FilterMultiCombobox
+            label="Hobbies"
+            dictionary={filterDictionary.data?.hobbies ?? []}
+            facets={directory.data?.facets.hobbies ?? []}
+            selected={actions.query.hobbies}
+            onToggle={actions.toggleHobby}
+          />
+          <SortControls
+            sort={actions.query.sort}
+            direction={actions.query.direction}
+            onSortChange={actions.setSort}
+            onDirectionChange={actions.setDirection}
+          />
+        </div>
+        {filterDictionary.isError ? (
+          <div
+            className="filter-dictionary-error"
+            role="alert"
+            aria-label="Filter options unavailable"
+          >
+            <span>Filter options unavailable.</span>
+            <button
+              className="control-button"
+              type="button"
+              onClick={() => void filterDictionary.refetch()}
+            >
+              Retry filter options
+            </button>
+          </div>
+        ) : null}
+        <SelectedFilters
+          query={actions.query}
+          onRemoveNationality={actions.removeNationality}
+          onRemoveHobby={actions.removeHobby}
+          onClearAll={actions.clearAllConditions}
         />
       </section>
-
-      <SelectedFilters
-        query={actions.query}
-        onRemoveNationality={actions.removeNationality}
-        onRemoveHobby={actions.removeHobby}
-        onClearAll={actions.clearAllConditions}
-      />
-
-      <MobileFilterDrawer
-        facets={directory.data?.facets ?? { nationalities: [], hobbies: [] }}
-        selectedNationalities={actions.query.nationalities}
-        selectedHobbies={actions.query.hobbies}
-        onToggleNationality={actions.toggleNationality}
-        onToggleHobby={actions.toggleHobby}
-      />
 
       {directory.isPending ? (
         <DirectoryStateView state="loading" />
@@ -82,15 +101,13 @@ export function UserDirectoryPage() {
           onRetry={() => void directory.refetch()}
         />
       ) : (
-        <div className="directory-layout">
-          <FilterSidebar
-            facets={directory.data.facets}
-            selectedNationalities={actions.query.nationalities}
-            selectedHobbies={actions.query.hobbies}
-            onToggleNationality={actions.toggleNationality}
-            onToggleHobby={actions.toggleHobby}
-          />
+        <div className="directory-content-layout">
+          <FacetSummarySidebar facets={directory.data.facets} />
           <div className="directory-results">
+            <DirectoryPaginationSummary
+              loadedUsers={directory.data.users.length}
+              pagination={directory.data.pagination}
+            />
             {directory.data.users.length === 0 ? (
               <DirectoryStateView state="empty" />
             ) : (
@@ -108,18 +125,11 @@ export function UserDirectoryPage() {
                 }
                 onLoadNext={() => void directory.fetchNextPage()}
                 onRetryNext={() => void directory.fetchNextPage()}
-                onOpenUser={(user, trigger) => {
-                  detailTrigger.current = trigger;
-                  setSelectedUser(user);
-                }}
               />
             )}
           </div>
         </div>
       )}
-      {selectedUser ? (
-        <UserDetailDialog user={selectedUser} open onClose={closeDetails} />
-      ) : null}
     </main>
   );
 }

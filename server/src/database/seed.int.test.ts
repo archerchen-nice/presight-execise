@@ -52,6 +52,22 @@ describe('deterministic seed data', () => {
     ).toBeGreaterThan(20);
   });
 
+  it('assigns every user one of the five local avatar assets', () => {
+    seed(testDatabase.database);
+
+    const rows = testDatabase.database
+      .prepare('SELECT DISTINCT avatar_url AS value FROM users ORDER BY value')
+      .all() as { value: string }[];
+
+    expect(rows.map(({ value }) => value)).toEqual([
+      '/avatars/avatar-1.jpg',
+      '/avatars/avatar-2.jpg',
+      '/avatars/avatar-3.jpg',
+      '/avatars/avatar-4.jpg',
+      '/avatars/avatar-5.jpg',
+    ]);
+  });
+
   it('covers every hobby count from zero through ten', () => {
     seed(testDatabase.database);
 

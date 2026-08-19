@@ -43,7 +43,7 @@ describe('getUserDirectory', () => {
     expect(result.users).toEqual([
       {
         id: 7,
-        avatar: 'https://example.com/avatars/7.png',
+        avatar: '/avatars/avatar-1.jpg',
         firstName: 'Same',
         lastName: 'Tie',
         age: 42,

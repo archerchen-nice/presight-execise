@@ -1,4 +1,6 @@
 import type Database from 'better-sqlite3';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createTestDatabase, type TestDatabase } from '../test/database';
@@ -43,8 +45,45 @@ describe('database migrations', () => {
       .prepare('SELECT COUNT(*) AS value FROM nationalities')
       .get() as NumberRow;
 
-    expect(migrations.map(({ name }) => name)).toEqual(['001_initial.sql']);
+    expect(migrations.map(({ name }) => name)).toEqual([
+      '001_initial.sql',
+      '002_local_avatars.sql',
+    ]);
     expect(nationalityCount.value).toBe(1);
+  });
+
+  it('replaces legacy placeholder avatars without changing custom values', () => {
+    testDatabase.database.exec(
+      readFileSync(join(__dirname, 'migrations/001_initial.sql'), 'utf8'),
+    );
+    testDatabase.database.exec(`
+      CREATE TABLE schema_migrations (
+        version TEXT PRIMARY KEY,
+        applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      INSERT INTO schema_migrations (version) VALUES ('001_initial.sql');
+    `);
+    testDatabase.database
+      .prepare("INSERT INTO nationalities (id, name) VALUES (1, 'Emirati')")
+      .run();
+    const insertUser = testDatabase.database.prepare(`
+      INSERT INTO users
+        (id, avatar_url, first_name, last_name, age, nationality_id)
+      VALUES (?, ?, 'A', 'User', 25, 1)
+    `);
+    insertUser.run(1, 'https://example.com/avatars/1.png');
+    insertUser.run(2, 'https://example.com/avatars/999.png');
+
+    migrate(testDatabase.database);
+
+    expect(
+      testDatabase.database
+        .prepare('SELECT id, avatar_url FROM users ORDER BY id')
+        .all(),
+    ).toEqual([
+      { id: 1, avatar_url: '/avatars/avatar-4.jpg' },
+      { id: 2, avatar_url: 'https://example.com/avatars/999.png' },
+    ]);
   });
 
   it('creates the four domain tables', () => {

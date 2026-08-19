@@ -96,6 +96,14 @@ const LAST_NAMES = [
   'Wilson',
 ] as const;
 
+const AVATAR_URLS = [
+  '/avatars/avatar-1.jpg',
+  '/avatars/avatar-2.jpg',
+  '/avatars/avatar-3.jpg',
+  '/avatars/avatar-4.jpg',
+  '/avatars/avatar-5.jpg',
+] as const;
+
 const BOUNDARY_USERS: SeedUser[] = [
   boundaryUser(1, 'Anne Marie', "O'Neil", 0, 'Emirati', []),
   boundaryUser(2, 'alice', 'McDonald', 120, 'Canadian', ['Reading']),
@@ -162,5 +170,5 @@ function boundaryUser(
 }
 
 function avatarUrl(id: number): string {
-  return `https://example.com/avatars/${id}.png`;
+  return AVATAR_URLS[(id * 37 + 11) % AVATAR_URLS.length]!;
 }
