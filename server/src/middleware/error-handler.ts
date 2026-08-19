@@ -8,7 +8,11 @@ export function createErrorHandler(
   logger: Logger = consoleLogger,
 ): ErrorRequestHandler {
   return (error, request, response, next) => {
-    void next;
+    if (response.headersSent) {
+      next(error);
+      return;
+    }
+
     const knownError = error instanceof AppError;
     const code = knownError ? error.code : ERROR_CODES.internal;
     const requestId = String(response.locals.requestId);
