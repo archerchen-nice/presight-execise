@@ -12,9 +12,6 @@ build/
 
 # test output
 coverage/
-playwright-report/
-test-results/
-blob-report/
 
 # local configuration and data
 .env*
@@ -33,3 +30,6 @@ yarn-error.log*
 # local helper scripts
 link.sh
 start.sh
+
+# local project documentation
+docs/

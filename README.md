@@ -165,14 +165,6 @@ corepack yarn build
 corepack yarn format:check
 ```
 
-The browser tests start isolated in-memory API and Vite processes. Install Chromium once, then run the functional and accessibility suites:
-
-```bash
-corepack yarn playwright install chromium
-corepack yarn test:e2e
-corepack yarn playwright test e2e/directory.a11y.spec.ts
-```
-
 ## Local production mode
 
 Build both workspaces, then start the single Node.js process. It serves both `/api/*` and the built SPA from `http://localhost:3000`:
@@ -211,16 +203,6 @@ docker compose down
 | `NODE_ENV` | unset locally; `production` in Compose                                    | Declares the production runtime environment.                     |
 
 If port 3000 is occupied locally, choose another server port, for example `PORT=3100 corepack yarn start`. When changing the Compose host port, edit only the left side of `3000:3000` unless the container `PORT` is changed too.
-
-## Local/Docker API parity
-
-With two instances running from the same deterministic seed, compare default, search, nationality-OR, hobby-AND, sorting, pagination, and zero-result queries without requiring `jq`:
-
-```bash
-corepack yarn verify:parity -- http://127.0.0.1:3100 http://127.0.0.1:3000
-```
-
-Alternatively set `PARITY_BASE_A` and `PARITY_BASE_B`. The command compares ordered user IDs, pagination, and facets, prints the failing query name and both snapshots on a mismatch, and exits non-zero.
 
 ## Troubleshooting
 
