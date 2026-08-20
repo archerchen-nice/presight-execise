@@ -12,10 +12,7 @@
 Requires Node.js 22 and Corepack.
 
 ```bash
-corepack yarn install --frozen-lockfile
-corepack yarn db:migrate
-corepack yarn db:seed
-corepack yarn dev
+./deployment/run-local.sh
 ```
 
 Open <http://localhost:5173>. Press `Ctrl+C` to stop the client and server.
