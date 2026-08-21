@@ -29,7 +29,7 @@ yarn-error.log*
 
 # local helper scripts
 link.sh
-start.sh
+/start.sh
 
 # local project documentation
 docs/

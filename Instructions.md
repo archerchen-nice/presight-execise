@@ -22,7 +22,7 @@ Open <http://localhost:5173>. Press `Ctrl+C` to stop the client and server.
 Requires Docker with Docker Compose v2.
 
 ```bash
-./deployment/start.sh
+./deployment/start-docker.sh
 ```
 
 Open <http://localhost:3000> after the application starts.
@@ -32,7 +32,7 @@ The SQLite database is created automatically and seeded with 240 users when it i
 ## Stop Docker Compose
 
 ```bash
-./deployment/stop.sh
+./deployment/stop-docker.sh
 ```
 
 This stops the application and preserves the SQLite data.
@@ -40,7 +40,7 @@ This stops the application and preserves the SQLite data.
 ## Clean Docker Resources
 
 ```bash
-./deployment/clear.sh
+./deployment/clear-docker.sh
 ```
 
 This removes the application containers and images while preserving the SQLite data.
